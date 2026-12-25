@@ -1,0 +1,8 @@
+# Los scripts de Windows van con CRLF; los de macOS/Linux, con LF.
+*.bat text eol=crlf
+*.command text eol=lf
+*.sh text eol=lf
+
+# Recursos binarios
+*.ico binary
+*.png binary

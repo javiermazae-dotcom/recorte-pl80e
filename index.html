@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>RecortePL80E · Etiquetas Vinted listas para tu térmica</title>
+  <meta name="description" content="Recorta etiquetas de envío de Vinted y las deja listas para imprimir en una impresora térmica PL80E (100 × 150 mm). 100 % local, vectorial y con impresión USB directa.">
+  <meta name="theme-color" content="#081014">
+  <meta name="color-scheme" content="dark">
+  <meta name="application-name" content="RecortePL80E">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="RecortePL80E">
+
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/favicon-64.png" sizes="64x64" type="image/png">
+  <link rel="icon" href="icons/app.ico" sizes="any">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
+
+  <script defer src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"
+    integrity="sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"
+    integrity="sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"
+    integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" crossorigin="anonymous"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Saltar al contenido</a>
+
+  <!-- Iconos SVG (sprite) -->
+  <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M20 16v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-3"/></symbol>
+    <symbol id="i-printer" viewBox="0 0 24 24"><path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/><path d="M18 12h.01"/></symbol>
+    <symbol id="i-usb" viewBox="0 0 24 24"><path d="M12 22v-6"/><path d="M9 7V2"/><path d="M15 7V2"/><path d="M6 7h12v4a6 6 0 0 1-12 0V7Z"/><path d="M12 16v3"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12"/><path d="M18 6 6 18"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></symbol>
+    <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></symbol>
+    <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 7V5a1 1 0 0 1 1-1h2"/><path d="M17 4h2a1 1 0 0 1 1 1v2"/><path d="M20 17v2a1 1 0 0 1-1 1h-2"/><path d="M7 20H5a1 1 0 0 1-1-1v-2"/><path d="M7 12h10"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-install" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M12 18h.01"/><path d="M12 7v6"/><path d="m9.5 10.5 2.5 2.5 2.5-2.5"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.2-3 4"/><path d="M12 17h.01"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></symbol>
+    <symbol id="i-crop" viewBox="0 0 24 24"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 15.36-6.36L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.36 6.36L3 16"/><path d="M3 21v-5h5"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7"/><path d="M4 10V3"/><path d="M12 21v-9"/><path d="M12 8V3"/><path d="M20 21v-5"/><path d="M20 12V3"/><path d="M2 14h4"/><path d="M10 8h4"/><path d="M18 12h4"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M5 12.5a10 10 0 0 1 14 0"/><path d="M8.5 16a5 5 0 0 1 7 0"/><path d="M12 19.5h.01"/><path d="M2 9a15 15 0 0 1 20 0"/></symbol>
+    <symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="m2 2 20 20"/><path d="M8.5 16a5 5 0 0 1 7 0"/><path d="M12 19.5h.01"/><path d="M5 12.5a10 10 0 0 1 4-2.4"/><path d="M15 10.1a10 10 0 0 1 4 2.4"/><path d="M2 9a15 15 0 0 1 4.2-2.7"/><path d="M10.7 5.1A15 15 0 0 1 22 9"/></symbol>
+  </svg>
+
+  <header class="app-header">
+    <div class="header-inner">
+      <a class="brand" href="./" aria-label="RecortePL80E, volver al inicio">
+        <img class="brand-mark" src="icons/icon-192.png" width="40" height="40" alt="">
+        <span class="brand-text">
+          <span class="brand-name">Recorte<em>PL80E</em></span>
+          <span class="brand-sub">Etiquetas Vinted · 100 % locales</span>
+        </span>
+      </a>
+      <div class="header-actions">
+        <span class="status-pill" id="net-pill" data-state="online" title="Estado de la conexión">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="net-text">Online</span>
+        </span>
+        <button class="btn btn-quiet btn-sm" id="install-btn" type="button" hidden>
+          <svg class="icon" aria-hidden="true"><use href="#i-install"></use></svg>
+          <span>Instalar</span>
+        </button>
+        <button class="btn btn-quiet btn-sm" id="help-btn" type="button" aria-haspopup="dialog">
+          <svg class="icon" aria-hidden="true"><use href="#i-help"></use></svg>
+          <span class="hide-xs">Guía</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="fatal-banner" id="fatal-banner" role="alert" hidden>
+    <svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg>
+    <div>
+      <strong>No se han podido cargar las librerías de PDF.</strong>
+      <span>Comprueba tu conexión en la primera visita y vuelve a intentarlo. Después la app funciona sin conexión.</span>
+    </div>
+    <button class="btn btn-soft btn-sm" id="fatal-retry" type="button">
+      <svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg>
+      Reintentar
+    </button>
+  </div>
+
+  <main id="main">
+    <!-- Estado inicial / presentación -->
+    <section class="hero" id="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> PWA local · sin cuentas · sin subidas</p>
+        <h1 id="hero-title">Tu etiqueta de Vinted, lista para el <span class="text-accent">rollo de la PL80E.</span></h1>
+        <p class="lead">Sube el PDF de Vinted. Detectamos el marco negro con precisión vectorial, recortamos la etiqueta sin perder nitidez y la dejamos a medida para imprimir en una térmica de 100 × 150 mm.</p>
+        <ul class="trust-list" aria-label="Ventajas principales">
+          <li><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg> Procesado íntegro en tu navegador</li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-crop"></use></svg> Recorte vectorial, códigos de barras nítidos</li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-usb"></use></svg> Diálogo nativo o USB directo (TSPL)</li>
+        </ul>
+      </div>
+
+      <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Subir etiquetas PDF. Arrastra archivos aquí o pulsa para elegirlos.">
+        <span class="dropzone-corner dropzone-corner--tl" aria-hidden="true"></span>
+        <span class="dropzone-corner dropzone-corner--tr" aria-hidden="true"></span>
+        <span class="dropzone-corner dropzone-corner--bl" aria-hidden="true"></span>
+        <span class="dropzone-corner dropzone-corner--br" aria-hidden="true"></span>
+        <div class="dropzone-icon" aria-hidden="true">
+          <svg class="icon"><use href="#i-upload"></use></svg>
+        </div>
+        <h2>Arrastra tus etiquetas aquí</h2>
+        <p>o pulsa para elegir varios PDFs. También leemos etiquetas de varias páginas en un mismo archivo.</p>
+        <span class="btn btn-primary dropzone-cta">
+          <svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg>
+          Elegir PDFs
+        </span>
+        <span class="dropzone-note">
+          <svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg>
+          Nada sale de tu dispositivo
+        </span>
+      </div>
+
+      <div class="steps" aria-label="Cómo funciona">
+        <article class="step-card">
+          <div class="step-top"><span class="step-num">01</span><span class="step-icon"><svg class="icon" aria-hidden="true"><use href="#i-scan"></use></svg></span></div>
+          <h3>Detecta el marco</h3>
+          <p>Lee los trazos vectoriales del PDF y localiza el rectángulo negro de la etiqueta. Si el PDF es una imagen, aplica el marco A4 exacto de Vinted / InPost.</p>
+        </article>
+        <article class="step-card">
+          <div class="step-top"><span class="step-num">02</span><span class="step-icon"><svg class="icon" aria-hidden="true"><use href="#i-sliders"></use></svg></span></div>
+          <h3>Ajusta el corte</h3>
+          <p>Elige el marco exterior completo, recorta la zona «Reference» o mueve los cuatro sliders. La etiqueta se gira sola para quedar vertical en el rollo.</p>
+        </article>
+        <article class="step-card">
+          <div class="step-top"><span class="step-num">03</span><span class="step-icon"><svg class="icon" aria-hidden="true"><use href="#i-printer"></use></svg></span></div>
+          <h3>Imprime en 100 × 150</h3>
+          <p>Lanza el diálogo nativo con el papel ya ajustado, envía el bitmap por USB con TSPL o descarga el PDF recortado (o un ZIP si hay varias etiquetas).</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Editor -->
+    <section class="workspace" id="workspace" aria-label="Editor de recorte" hidden>
+      <div class="workspace-grid">
+
+        <section class="card preview-card" aria-labelledby="preview-title">
+          <div class="preview-head">
+            <div class="preview-heading">
+              <p class="section-kicker">01 · Vista previa</p>
+              <h2 id="preview-title">A4 original</h2>
+              <p class="preview-file" id="preview-file"></p>
+            </div>
+            <div class="segmented" role="tablist" aria-label="Vista de la etiqueta">
+              <button class="seg-btn" id="tab-original" type="button" role="tab" aria-selected="true" aria-controls="preview-stage">A4 original</button>
+              <button class="seg-btn" id="tab-final" type="button" role="tab" aria-selected="false" aria-controls="preview-stage">Etiqueta final</button>
+            </div>
+          </div>
+
+          <div class="preview-stage" id="preview-stage">
+            <div class="canvas-stack" id="original-stack">
+              <canvas id="original-canvas" aria-label="PDF original con el rectángulo de recorte superpuesto"></canvas>
+              <canvas id="overlay-canvas" aria-hidden="true"></canvas>
+            </div>
+            <div class="canvas-stack" id="final-stack" hidden>
+              <canvas id="final-canvas" aria-label="Vista previa de la etiqueta ya recortada y orientada"></canvas>
+            </div>
+            <div class="preview-loader" id="preview-loader" hidden>
+              <span class="spinner" aria-hidden="true"></span>
+              <span>Renderizando vista previa…</span>
+            </div>
+          </div>
+
+          <div class="preview-foot">
+            <p class="legend" id="preview-legend">
+              <span class="legend-item"><span class="legend-swatch legend-swatch--crop" aria-hidden="true"></span>Recorte actual</span>
+              <span class="legend-item"><span class="legend-swatch legend-swatch--ref" aria-hidden="true"></span>Corte interior sin Reference</span>
+            </p>
+            <p class="preview-dims" id="preview-dims"></p>
+          </div>
+        </section>
+
+        <div class="control-column">
+
+          <section class="card batch-card" aria-labelledby="batch-title">
+            <div class="card-head">
+              <div>
+                <p class="section-kicker">Lote</p>
+                <h2 id="batch-title">Etiquetas cargadas <span class="count-pill" id="batch-count">0</span></h2>
+              </div>
+              <button class="btn btn-quiet btn-sm" id="add-files-btn" type="button">
+                <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>
+                Añadir PDFs
+              </button>
+            </div>
+            <div class="batch-list" id="batch-list" role="list" aria-label="Etiquetas del lote"></div>
+          </section>
+
+          <section class="card adjust-card" aria-labelledby="adjust-title">
+            <div class="card-head">
+              <div>
+                <p class="section-kicker">02 · Corte</p>
+                <h2 id="adjust-title">Ajuste del recorte</h2>
+              </div>
+              <button class="link-btn" id="reset-btn" type="button">Restablecer</button>
+            </div>
+
+            <fieldset class="mode-fieldset">
+              <legend class="sr-only">Modo de recorte</legend>
+              <div class="mode-grid">
+                <label class="mode-option">
+                  <input type="radio" name="crop-mode" value="full">
+                  <span class="mode-card">
+                    <span class="mode-title">Exterior</span>
+                    <span class="mode-sub" id="mode-full-sub">100 × 150 mm</span>
+                  </span>
+                </label>
+                <label class="mode-option">
+                  <input type="radio" name="crop-mode" value="interior">
+                  <span class="mode-card">
+                    <span class="mode-title">Sin Reference</span>
+                    <span class="mode-sub" id="mode-interior-sub">Corte interior</span>
+                  </span>
+                </label>
+                <label class="mode-option">
+                  <input type="radio" name="crop-mode" value="manual">
+                  <span class="mode-card">
+                    <span class="mode-title">Manual</span>
+                    <span class="mode-sub">A tu medida</span>
+                  </span>
+                </label>
+              </div>
+            </fieldset>
+
+            <div class="detect-note" id="detect-note" data-kind="vector">
+              <span class="detect-icon" aria-hidden="true"><svg class="icon"><use href="#i-scan"></use></svg></span>
+              <div class="detect-copy">
+                <strong id="detect-title">Marco vectorial detectado</strong>
+                <span id="detect-detail"></span>
+              </div>
+            </div>
+
+            <div class="sliders" id="sliders">
+              <div class="slider-field">
+                <div class="slider-head">
+                  <label for="range-x">X</label>
+                  <span class="slider-value"><output id="val-x" for="range-x">0,00</output><span class="unit">pt</span></span>
+                </div>
+                <input type="range" id="range-x" data-field="x" min="0" max="595" step="0.01" value="0" aria-describedby="coords-note">
+              </div>
+              <div class="slider-field">
+                <div class="slider-head">
+                  <label for="range-y">Y</label>
+                  <span class="slider-value"><output id="val-y" for="range-y">0,00</output><span class="unit">pt</span></span>
+                </div>
+                <input type="range" id="range-y" data-field="y" min="0" max="842" step="0.01" value="0" aria-describedby="coords-note">
+              </div>
+              <div class="slider-field">
+                <div class="slider-head">
+                  <label for="range-w">Ancho</label>
+                  <span class="slider-value"><output id="val-w" for="range-w">0,00</output><span class="unit">pt</span></span>
+                </div>
+                <input type="range" id="range-w" data-field="w" min="12" max="595" step="0.01" value="0" aria-describedby="coords-note">
+              </div>
+              <div class="slider-field">
+                <div class="slider-head">
+                  <label for="range-h">Alto</label>
+                  <span class="slider-value"><output id="val-h" for="range-h">0,00</output><span class="unit">pt</span></span>
+                </div>
+                <input type="range" id="range-h" data-field="h" min="12" max="842" step="0.01" value="0" aria-describedby="coords-note">
+              </div>
+            </div>
+            <p class="coords-note" id="coords-note">Origen en la esquina inferior izquierda del PDF · 1 pt = 0,3528 mm. Mueve un slider para pasar a ajuste manual.</p>
+
+            <div class="rotate-row">
+              <button class="btn btn-soft" id="rotate-btn" type="button">
+                <svg class="icon" aria-hidden="true"><use href="#i-rotate"></use></svg>
+                Girar 90°
+              </button>
+              <div class="rotation-copy">
+                <strong id="rotation-title">Giro automático</strong>
+                <span id="rotation-detail"></span>
+              </div>
+              <button class="link-btn" id="auto-rotation-btn" type="button" hidden>Volver a auto</button>
+            </div>
+          </section>
+
+          <section class="card action-card" aria-labelledby="action-title">
+            <div class="card-head">
+              <div>
+                <p class="section-kicker">03 · Salida</p>
+                <h2 id="action-title">Imprimir y exportar</h2>
+              </div>
+            </div>
+
+            <button class="btn btn-primary btn-print" id="print-btn" type="button">
+              <svg class="icon" aria-hidden="true"><use href="#i-printer"></use></svg>
+              <span id="print-btn-label">Imprimir en PL80E</span>
+              <span class="btn-count" id="print-count" hidden>1</span>
+            </button>
+            <p class="action-hint" id="print-hint">Se abrirá el diálogo de impresión con el papel ajustado a 100 × 150 mm.</p>
+
+            <div class="secondary-actions">
+              <button class="btn btn-secondary btn-stack" id="usb-btn" type="button">
+                <span class="btn-stack-icon" aria-hidden="true"><svg class="icon"><use href="#i-usb"></use></svg></span>
+                <span class="btn-stack-text">
+                  <strong>USB directo</strong>
+                  <small>TSPL · experimental</small>
+                </span>
+              </button>
+              <button class="btn btn-secondary btn-stack" id="download-btn" type="button">
+                <span class="btn-stack-icon" aria-hidden="true"><svg class="icon"><use href="#i-download"></use></svg></span>
+                <span class="btn-stack-text">
+                  <strong id="download-btn-label">Descargar PDF</strong>
+                  <small id="download-btn-sub">Recorte individual</small>
+                </span>
+              </button>
+            </div>
+
+            <div class="usb-panel" id="usb-panel" hidden>
+              <div class="usb-status-row">
+                <span class="usb-dot" id="usb-dot" aria-hidden="true"></span>
+                <span class="usb-status-text" id="usb-status-text" role="status" aria-live="polite"></span>
+                <button class="link-btn" id="usb-disconnect-btn" type="button" hidden>Desconectar</button>
+              </div>
+              <div class="progress" id="usb-progress" role="progressbar" aria-label="Progreso del envío USB" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
+                <span id="usb-progress-bar"></span>
+              </div>
+            </div>
+
+            <p class="fineprint" id="usb-fineprint">USB directo: Chrome o Edge · WebUSB · 1 bit a 203 dpi (800 × 1200 px).</p>
+          </section>
+
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <div class="footer-inner">
+      <p><svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg> Tus PDFs se quedan en este dispositivo. No hay servidor, cuentas ni analítica.</p>
+      <p class="footer-meta">RecortePL80E <span id="app-version">v1.1.0</span> · No afiliado a Vinted, InPost ni HPRT.</p>
+    </div>
+  </footer>
+
+  <!-- Superposiciones y elementos auxiliares -->
+  <div class="drop-overlay" id="drop-overlay" hidden aria-hidden="true">
+    <div class="drop-overlay-card">
+      <svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg>
+      <strong>Suelta los PDFs para añadirlos</strong>
+      <span>Se analizarán aquí mismo, sin subirlos a ningún sitio.</span>
+    </div>
+  </div>
+
+  <div class="busy-bar" id="busy-bar" role="status" aria-live="polite" hidden>
+    <span class="spinner spinner--sm" aria-hidden="true"></span>
+    <span id="busy-text">Analizando PDFs…</span>
+  </div>
+
+  <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="false"></div>
+
+  <input type="file" id="file-input" accept="application/pdf,.pdf" multiple hidden>
+
+  <iframe id="print-frame" class="print-frame" title="Marco de impresión del PDF recortado" aria-hidden="true" tabindex="-1"></iframe>
+
+  <!-- Guía rápida -->
+  <dialog class="help-dialog" id="help-dialog" aria-labelledby="help-title">
+    <div class="dialog-head">
+      <div>
+        <p class="section-kicker">Guía rápida</p>
+        <h2 id="help-title">Imprimir sin sustos</h2>
+      </div>
+      <button class="icon-btn" id="help-close" type="button" aria-label="Cerrar la guía">
+        <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+      </button>
+    </div>
+    <div class="help-body">
+      <section>
+        <h3><span class="help-step">A</span> Diálogo nativo · «Imprimir en PL80E»</h3>
+        <ul>
+          <li>En el diálogo elige la <strong>PL80E</strong> y papel de <strong>100 × 150 mm</strong>.</li>
+          <li>Márgenes: <strong>ninguno</strong>. Escala: <strong>100 %</strong> (o «Ajustar al papel»).</li>
+          <li>Si usas Chrome o Edge en Android, selecciona el servicio de impresión del fabricante o «Guardar como PDF» y ábrelo con la app de la impresora.</li>
+          <li>Si tu navegador bloquea la impresión dentro del marco, abre el PDF en una pestaña nueva desde el aviso o descárgalo y pulsa Ctrl/Cmd + P.</li>
+        </ul>
+      </section>
+      <section>
+        <h3><span class="help-step">B</span> USB directo · WebUSB + TSPL</h3>
+        <ul>
+          <li>Requiere <strong>Chrome o Edge</strong> en escritorio o Android, con la app en <strong>HTTPS</strong> o <strong>localhost</strong>.</li>
+          <li>La PL80E debe estar encendida, con papel de 100 × 150 mm y hueco (gap) de 2 mm.</li>
+          <li>Al pulsar el botón se abre el selector de USB: elige tu impresora. En Windows puede hacer falta instalar el driver <strong>WinUSB</strong> (por ejemplo con Zadig).</li>
+          <li>Se rasteriza a <strong>800 × 1200 px</strong> (203 dpi, 1 bit) y se envía <code>SIZE</code>, <code>GAP</code>, <code>CLS</code>, <code>BITMAP</code> y <code>PRINT 1</code>.</li>
+        </ul>
+      </section>
+      <section>
+        <h3><span class="help-step">C</span> Instalar como app y usar sin conexión</h3>
+        <ul>
+          <li>Pulsa <strong>Instalar</strong> en la cabecera (o «Instalar app» en el menú del navegador).</li>
+          <li>La primera visita necesita internet para descargar las librerías desde CDN; el service worker las guarda para que después funcione offline.</li>
+          <li>Tus PDFs nunca se envían a un servidor: todo el análisis, recorte y rasterizado ocurre en tu dispositivo.</li>
+        </ul>
+      </section>
+    </div>
+    <div class="dialog-foot">
+      <button class="btn btn-primary" id="help-done" type="button">Entendido</button>
+    </div>
+  </dialog>
+
+  <noscript>
+    <div class="noscript">RecortePL80E necesita JavaScript para procesar los PDFs en tu navegador.</div>
+  </noscript>
+</body>
+</html>

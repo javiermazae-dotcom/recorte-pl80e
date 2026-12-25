@@ -1,0 +1,52 @@
+{
+  "name": "RecortePL80E · Etiquetas Vinted para térmica",
+  "short_name": "RecortePL80E",
+  "description": "Recorta etiquetas de envío de Vinted y las deja listas para imprimir en una impresora térmica PL80E de 100 × 150 mm. Todo ocurre en tu navegador.",
+  "lang": "es",
+  "dir": "ltr",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui", "browser"],
+  "orientation": "any",
+  "background_color": "#070c10",
+  "theme_color": "#081014",
+  "categories": ["productivity", "utilities", "business"],
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Abrir recortador",
+      "short_name": "Recortar",
+      "description": "Sube etiquetas PDF y prepáralas para la PL80E",
+      "url": "./",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}
