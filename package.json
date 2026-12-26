@@ -1,0 +1,29 @@
+{
+  "name": "recorte-pl80e",
+  "version": "1.2.0",
+  "private": true,
+  "description": "RecortePL80E · Recorta etiquetas de envío de Vinted/InPost y las imprime en una térmica PL80E de 100 × 150 mm",
+  "scripts": {
+    "prepare:vendor": "node scripts/prepare-vendor.mjs",
+    "predev": "npm run prepare:vendor",
+    "dev": "vite --port 1420 --strictPort",
+    "prebuild": "npm run prepare:vendor",
+    "build": "vite build",
+    "preview": "vite preview --port 4173 --strictPort",
+    "tauri": "tauri",
+    "desktop:dev": "tauri dev",
+    "desktop:build": "tauri build"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
+    "@tauri-apps/plugin-fs": "^2.8.0",
+    "jszip": "3.10.1",
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "3.11.174"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
+    "vite": "^8.4.6"
+  }
+}

@@ -1,0 +1,95 @@
+name: Release Windows
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-windows:
+    name: Compilar y publicar RecortePL80E (Windows)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Configurar Rust estable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Caché de Cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Instalar dependencias del frontend
+        run: npm ci
+
+      # Compila el frontend con Vite (npm run build), compila Rust en release y
+      # genera el instalador NSIS. El instalador por defecto se llama
+      # RecortePL80E_<versión>_x64-setup.exe; abajo se renombra a RecortePL80E_Setup.exe.
+      - name: Compilar app de escritorio y empaquetador NSIS
+        run: npm run desktop:build -- --bundles nsis
+
+      - name: Preparar artefactos de publicación
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Path release-assets -Force | Out-Null
+
+          $installer = Get-ChildItem -Path 'src-tauri/target/release/bundle/nsis' -Filter '*-setup.exe' | Select-Object -First 1
+          if (-not $installer) { throw 'No se encontró el instalador NSIS (*-setup.exe).' }
+          Copy-Item -LiteralPath $installer.FullName -Destination 'release-assets/RecortePL80E_Setup.exe' -Force
+
+          $portable = Join-Path 'src-tauri/target/release' 'RecortePL80E.exe'
+          if (-not (Test-Path -LiteralPath $portable)) { throw "No se encontró el ejecutable portable: $portable" }
+          Copy-Item -LiteralPath $portable -Destination 'release-assets/RecortePL80E_Portable.exe' -Force
+
+          Get-ChildItem release-assets | Select-Object Name, Length | Format-Table -AutoSize
+
+      - name: Subir artefactos de la ejecución
+        uses: actions/upload-artifact@v4
+        with:
+          name: RecortePL80E-Windows
+          path: release-assets/*
+          if-no-files-found: error
+
+      # En tags v* se publica una GitHub Release con los dos ejecutables.
+      # En workflow_dispatch solo se suben como artefacto de la ejecución.
+      - name: Publicar en GitHub Releases
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          gh release view $tag 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "La release $tag ya existe: se actualizan los archivos."
+            gh release upload $tag `
+              release-assets/RecortePL80E_Setup.exe `
+              release-assets/RecortePL80E_Portable.exe `
+              --clobber
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } else {
+            Write-Host "Creando la release $tag."
+            gh release create $tag `
+              release-assets/RecortePL80E_Setup.exe `
+              release-assets/RecortePL80E_Portable.exe `
+              --title "RecortePL80E $tag" `
+              --generate-notes
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }

@@ -4,31 +4,21 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>RecortePL80E · Etiquetas Vinted listas para tu térmica</title>
-  <meta name="description" content="Recorta etiquetas de envío de Vinted y las deja listas para imprimir en una impresora térmica PL80E (100 × 150 mm). 100 % local, vectorial y con impresión USB directa.">
+  <meta name="description" content="App de escritorio que recorta etiquetas de envío de Vinted y las imprime directamente en una impresora térmica PL80E (100 × 150 mm) por la cola nativa de Windows. 100 % local, vectorial y sin conexión.">
   <meta name="theme-color" content="#081014">
   <meta name="color-scheme" content="dark">
-  <meta name="application-name" content="RecortePL80E">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="RecortePL80E">
 
-  <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="icons/favicon-64.png" sizes="64x64" type="image/png">
   <link rel="icon" href="icons/app.ico" sizes="any">
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="stylesheet" href="styles.css">
 
-  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-  <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
-
-  <script defer src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"
-    integrity="sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI" crossorigin="anonymous"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"
-    integrity="sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e" crossorigin="anonymous"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"
-    integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" crossorigin="anonymous"></script>
-  <script defer src="app.js"></script>
+  <!-- Librerías locales empaquetadas (sin CDN): la app funciona 100 % sin conexión -->
+  <script defer src="/vendor/pdf-lib.min.js"></script>
+  <script defer src="/vendor/pdf.min.js"></script>
+  <script defer src="/vendor/jszip.min.js"></script>
+  <!-- Puente nativo de Tauri (diálogos, fs, arrastrar y soltar, comandos Rust) -->
+  <script type="module" src="/src/tauri-bridge.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Saltar al contenido</a>
@@ -71,14 +61,10 @@
         </span>
       </a>
       <div class="header-actions">
-        <span class="status-pill" id="net-pill" data-state="online" title="Estado de la conexión">
+        <span class="status-pill" id="net-pill" data-state="online" title="Estado de la aplicación">
           <span class="status-dot" aria-hidden="true"></span>
-          <span id="net-text">Online</span>
+          <span id="net-text">Local</span>
         </span>
-        <button class="btn btn-quiet btn-sm" id="install-btn" type="button" hidden>
-          <svg class="icon" aria-hidden="true"><use href="#i-install"></use></svg>
-          <span>Instalar</span>
-        </button>
         <button class="btn btn-quiet btn-sm" id="help-btn" type="button" aria-haspopup="dialog">
           <svg class="icon" aria-hidden="true"><use href="#i-help"></use></svg>
           <span class="hide-xs">Guía</span>
@@ -90,8 +76,8 @@
   <div class="fatal-banner" id="fatal-banner" role="alert" hidden>
     <svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg>
     <div>
-      <strong>No se han podido cargar las librerías de PDF.</strong>
-      <span>Comprueba tu conexión en la primera visita y vuelve a intentarlo. Después la app funciona sin conexión.</span>
+      <strong>No se han podido cargar las librerías de PDF locales.</strong>
+      <span>Reinstala la aplicación o vuelve a compilarla con «npm run build». Las librerías viajan dentro del ejecutable: no hace falta internet.</span>
     </div>
     <button class="btn btn-soft btn-sm" id="fatal-retry" type="button">
       <svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg>
@@ -103,17 +89,17 @@
     <!-- Estado inicial / presentación -->
     <section class="hero" id="hero" aria-labelledby="hero-title">
       <div class="hero-copy">
-        <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> PWA local · sin cuentas · sin subidas</p>
+        <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> App de escritorio · sin cuentas · sin subidas</p>
         <h1 id="hero-title">Tu etiqueta de Vinted, lista para el <span class="text-accent">rollo de la PL80E.</span></h1>
-        <p class="lead">Sube el PDF de Vinted. Detectamos el marco negro con precisión vectorial, recortamos la etiqueta sin perder nitidez y la dejamos a medida para imprimir en una térmica de 100 × 150 mm.</p>
+        <p class="lead">Abre el PDF de Vinted. Detectamos el marco negro con precisión vectorial, recortamos la etiqueta sin perder nitidez y la enviamos directamente a tu térmica PL80E de 100 × 150 mm.</p>
         <ul class="trust-list" aria-label="Ventajas principales">
-          <li><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg> Procesado íntegro en tu navegador</li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg> Procesado íntegro en tu equipo, sin internet</li>
           <li><svg class="icon" aria-hidden="true"><use href="#i-crop"></use></svg> Recorte vectorial, códigos de barras nítidos</li>
-          <li><svg class="icon" aria-hidden="true"><use href="#i-usb"></use></svg> Diálogo nativo o USB directo (TSPL)</li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-printer"></use></svg> Impresión directa nativa para PL80E (TSPL)</li>
         </ul>
       </div>
 
-      <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Subir etiquetas PDF. Arrastra archivos aquí o pulsa para elegirlos.">
+      <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Abrir etiquetas PDF. Arrastra archivos aquí o pulsa para elegirlos.">
         <span class="dropzone-corner dropzone-corner--tl" aria-hidden="true"></span>
         <span class="dropzone-corner dropzone-corner--tr" aria-hidden="true"></span>
         <span class="dropzone-corner dropzone-corner--bl" aria-hidden="true"></span>
@@ -147,7 +133,7 @@
         <article class="step-card">
           <div class="step-top"><span class="step-num">03</span><span class="step-icon"><svg class="icon" aria-hidden="true"><use href="#i-printer"></use></svg></span></div>
           <h3>Imprime en 100 × 150</h3>
-          <p>Lanza el diálogo nativo con el papel ya ajustado, envía el bitmap por USB con TSPL o descarga el PDF recortado (o un ZIP si hay varias etiquetas).</p>
+          <p>Envía la etiqueta en TSPL directamente a la cola de la PL80E (1 bit a 203 dpi, sin Zadig ni WebUSB) o guárdala como PDF o ZIP con el diálogo nativo.</p>
         </article>
       </div>
     </section>
@@ -305,42 +291,54 @@
               </div>
             </div>
 
+            <div class="printer-row">
+              <label class="field-label" for="printer-select">Impresora</label>
+              <div class="printer-controls">
+                <select class="field-select" id="printer-select" aria-label="Impresora de destino">
+                  <option value="">Buscando impresoras…</option>
+                </select>
+                <button class="btn btn-soft btn-icon" id="printer-refresh-btn" type="button" title="Actualizar lista de impresoras" aria-label="Actualizar lista de impresoras">
+                  <svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="printer-row">
+              <label class="field-label" for="print-mode">Modo de envío</label>
+              <select class="field-select" id="print-mode" aria-label="Modo de impresión directa">
+                <option value="tspl">Directo TSPL · 100 × 150 mm (recomendado)</option>
+                <option value="pdf">PDF silencioso · controlador de Windows</option>
+              </select>
+            </div>
+
             <button class="btn btn-primary btn-print" id="print-btn" type="button">
               <svg class="icon" aria-hidden="true"><use href="#i-printer"></use></svg>
               <span id="print-btn-label">Imprimir en PL80E</span>
               <span class="btn-count" id="print-count" hidden>1</span>
             </button>
-            <p class="action-hint" id="print-hint">Se abrirá el diálogo de impresión con el papel ajustado a 100 × 150 mm.</p>
+            <p class="action-hint" id="print-hint">Envío directo a la cola de la PL80E: 100 × 150 mm, hueco 2 mm, 1 bit a 203 dpi. Sin diálogos ni Zadig.</p>
 
             <div class="secondary-actions">
-              <button class="btn btn-secondary btn-stack" id="usb-btn" type="button">
-                <span class="btn-stack-icon" aria-hidden="true"><svg class="icon"><use href="#i-usb"></use></svg></span>
-                <span class="btn-stack-text">
-                  <strong>USB directo</strong>
-                  <small>TSPL · experimental</small>
-                </span>
-              </button>
               <button class="btn btn-secondary btn-stack" id="download-btn" type="button">
                 <span class="btn-stack-icon" aria-hidden="true"><svg class="icon"><use href="#i-download"></use></svg></span>
                 <span class="btn-stack-text">
-                  <strong id="download-btn-label">Descargar PDF</strong>
+                  <strong id="download-btn-label">Guardar PDF</strong>
                   <small id="download-btn-sub">Recorte individual</small>
                 </span>
               </button>
             </div>
 
-            <div class="usb-panel" id="usb-panel" hidden>
-              <div class="usb-status-row">
-                <span class="usb-dot" id="usb-dot" aria-hidden="true"></span>
-                <span class="usb-status-text" id="usb-status-text" role="status" aria-live="polite"></span>
-                <button class="link-btn" id="usb-disconnect-btn" type="button" hidden>Desconectar</button>
+            <div class="print-panel" id="print-panel" hidden>
+              <div class="print-status-row">
+                <span class="print-dot" id="print-dot" aria-hidden="true"></span>
+                <span class="print-status-text" id="print-status-text" role="status" aria-live="polite"></span>
               </div>
-              <div class="progress" id="usb-progress" role="progressbar" aria-label="Progreso del envío USB" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
-                <span id="usb-progress-bar"></span>
+              <div class="progress" id="print-progress" role="progressbar" aria-label="Progreso de la impresión" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
+                <span id="print-progress-bar"></span>
               </div>
             </div>
 
-            <p class="fineprint" id="usb-fineprint">USB directo: Chrome o Edge · WebUSB · 1 bit a 203 dpi (800 × 1200 px).</p>
+            <p class="fineprint" id="print-fineprint">Impresión directa mediante la cola nativa de Windows (Winspool): papel 100 × 150 mm, hueco 2 mm, bitmap 1 bit de 800 × 1200 px. No requiere Zadig ni WebUSB.</p>
           </section>
 
         </div>
@@ -350,8 +348,8 @@
 
   <footer class="app-footer">
     <div class="footer-inner">
-      <p><svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg> Tus PDFs se quedan en este dispositivo. No hay servidor, cuentas ni analítica.</p>
-      <p class="footer-meta">RecortePL80E <span id="app-version">v1.1.0</span> · No afiliado a Vinted, InPost ni HPRT.</p>
+      <p><svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg> Tus PDFs se quedan en este equipo. No hay servidor, cuentas ni analítica.</p>
+      <p class="footer-meta">RecortePL80E <span id="app-version">v1.2.0</span> · No afiliado a Vinted, InPost ni HPRT.</p>
     </div>
   </footer>
 
@@ -373,8 +371,6 @@
 
   <input type="file" id="file-input" accept="application/pdf,.pdf" multiple hidden>
 
-  <iframe id="print-frame" class="print-frame" title="Marco de impresión del PDF recortado" aria-hidden="true" tabindex="-1"></iframe>
-
   <!-- Guía rápida -->
   <dialog class="help-dialog" id="help-dialog" aria-labelledby="help-title">
     <div class="dialog-head">
@@ -388,29 +384,28 @@
     </div>
     <div class="help-body">
       <section>
-        <h3><span class="help-step">A</span> Diálogo nativo · «Imprimir en PL80E»</h3>
+        <h3><span class="help-step">A</span> Impresión directa en la PL80E (Windows)</h3>
         <ul>
-          <li>En el diálogo elige la <strong>PL80E</strong> y papel de <strong>100 × 150 mm</strong>.</li>
-          <li>Márgenes: <strong>ninguno</strong>. Escala: <strong>100 %</strong> (o «Ajustar al papel»).</li>
-          <li>Si usas Chrome o Edge en Android, selecciona el servicio de impresión del fabricante o «Guardar como PDF» y ábrelo con la app de la impresora.</li>
-          <li>Si tu navegador bloquea la impresión dentro del marco, abre el PDF en una pestaña nueva desde el aviso o descárgalo y pulsa Ctrl/Cmd + P.</li>
+          <li>Conecta la PL80E por USB, enciéndela e instala su <strong>controlador de Windows</strong>. No hace falta Zadig ni cambiar a WinUSB: la app usa la cola de impresión nativa (Winspool).</li>
+          <li>Elige la impresora en el desplegable <strong>Impresora</strong>. La app detecta y preselecciona la <strong>PL80E</strong> automáticamente; pulsa el botón de actualizar si la acabas de conectar.</li>
+          <li>Con el modo <strong>Directo TSPL</strong> la etiqueta se rasteriza a 800 × 1200 px (1 bit, 203 dpi) y se envía en bruto a la cola con <code>SIZE 100 mm, 150 mm</code>, <code>GAP 2 mm, 0</code>, <code>CLS</code>, <code>BITMAP</code> y <code>PRINT 1</code>. Es la opción recomendada: imprime a 100 × 150 mm sin diálogos.</li>
+          <li>El modo <strong>PDF silencioso</strong> entrega el PDF al controlador de Windows. El tamaño de papel depende de las preferencias de la impresora (configúrala en 100 × 150 mm, márgenes ninguno).</li>
         </ul>
       </section>
       <section>
-        <h3><span class="help-step">B</span> USB directo · WebUSB + TSPL</h3>
+        <h3><span class="help-step">B</span> Recorte y giro</h3>
         <ul>
-          <li>Requiere <strong>Chrome o Edge</strong> en escritorio o Android, con la app en <strong>HTTPS</strong> o <strong>localhost</strong>.</li>
-          <li>La PL80E debe estar encendida, con papel de 100 × 150 mm y hueco (gap) de 2 mm.</li>
-          <li>Al pulsar el botón se abre el selector de USB: elige tu impresora. En Windows puede hacer falta instalar el driver <strong>WinUSB</strong> (por ejemplo con Zadig).</li>
-          <li>Se rasteriza a <strong>800 × 1200 px</strong> (203 dpi, 1 bit) y se envía <code>SIZE</code>, <code>GAP</code>, <code>CLS</code>, <code>BITMAP</code> y <code>PRINT 1</code>.</li>
+          <li><strong>Exterior</strong>: marco completo de la etiqueta (100 × 150 mm). <strong>Sin Reference</strong>: corta la columna «Reference» por la línea divisoria interior. <strong>Manual</strong>: ajusta con los sliders.</li>
+          <li>La etiqueta se gira sola para quedar vertical en el rollo; si lo necesitas, usa <strong>Girar 90°</strong> o <strong>Volver a auto</strong>.</li>
+          <li>Se admiten PDFs de varias páginas: cada página se convierte en una etiqueta del lote.</li>
         </ul>
       </section>
       <section>
-        <h3><span class="help-step">C</span> Instalar como app y usar sin conexión</h3>
+        <h3><span class="help-step">C</span> Sin conexión y tus datos</h3>
         <ul>
-          <li>Pulsa <strong>Instalar</strong> en la cabecera (o «Instalar app» en el menú del navegador).</li>
-          <li>La primera visita necesita internet para descargar las librerías desde CDN; el service worker las guarda para que después funcione offline.</li>
-          <li>Tus PDFs nunca se envían a un servidor: todo el análisis, recorte y rasterizado ocurre en tu dispositivo.</li>
+          <li>La app de escritorio incluye todas las librerías de PDF: funciona <strong>100 % sin internet</strong> desde el primer arranque.</li>
+          <li>Arrastra los PDFs desde el Explorador o pulsa <strong>Elegir PDFs</strong>. Nada se sube a ningún servidor.</li>
+          <li><strong>Guardar PDF / ZIP</strong> abre el diálogo nativo de Windows para elegir la carpeta de destino.</li>
         </ul>
       </section>
     </div>
@@ -420,7 +415,7 @@
   </dialog>
 
   <noscript>
-    <div class="noscript">RecortePL80E necesita JavaScript para procesar los PDFs en tu navegador.</div>
+    <div class="noscript">RecortePL80E necesita JavaScript para procesar los PDFs en tu equipo.</div>
   </noscript>
 </body>
 </html>

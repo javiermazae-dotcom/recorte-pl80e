@@ -1,15 +1,18 @@
 /* ==========================================================================
  * RecortePL80E · app.js
  * --------------------------------------------------------------------------
- * PWA 100 % client-side para recortar etiquetas de envío de Vinted y dejarlas
- * listas para una impresora térmica PL80E (100 × 150 mm, 203 dpi).
+ * App de escritorio (Tauri v2) 100 % local y sin conexión para recortar
+ * etiquetas de envío de Vinted/InPost y enviarlas directamente a una impresora
+ * térmica PL80E (100 × 150 mm, 203 dpi).
  *
  * Bloques:
  *   1. Constantes y utilidades puras (testeables en Node).
  *   2. Detección vectorial con pdf.js (getOperatorList) + fallback A4 exacto.
  *   3. Recorte vectorial con pdf-lib (setMediaBox + setCropBox + setRotation).
- *   4. Rasterizado 1 bit y comandos TSPL para WebUSB.
- *   5. Interfaz (solo navegador): estado, vista previa, lote, impresión, PWA.
+ *   4. Rasterizado 1 bit, comandos TSPL y exportación ZIP/PDF.
+ *   5. Interfaz: estado, vista previa, lote, impresión nativa (Winspool) y
+ *      diálogos nativos (Tauri). En un navegador normal funciona en modo
+ *      reducido para desarrollo (sin impresión directa).
  *
  * En Node (tests) se exportan las funciones puras sin arrancar la UI.
  * ========================================================================== */
@@ -21,14 +24,24 @@
    * 1. CONSTANTES Y UTILIDADES PURAS
    * ====================================================================== */
 
-  const APP_VERSION = '1.1.0';
+  const APP_VERSION = '1.2.0';
   const PT_TO_MM = 25.4 / 72;
 
-  const CDN = Object.freeze({
-    pdfWorker: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js',
-    cmaps: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/',
-    standardFonts: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/standard_fonts/',
+  /** Rutas locales (relativas a document.baseURI) de las librerías empaquetadas. */
+  const VENDOR = Object.freeze({
+    base: 'vendor/',
+    pdfWorker: 'vendor/pdf.worker.min.js',
+    cmaps: 'vendor/cmaps/',
+    standardFonts: 'vendor/standard_fonts/',
   });
+
+  function vendorUrl(relative) {
+    try {
+      return new URL(relative, document.baseURI).href;
+    } catch {
+      return relative;
+    }
+  }
 
   const A4 = Object.freeze({ width: 595.28, height: 841.89, tolerance: 3.0 });
 
@@ -888,17 +901,24 @@
     previewTimer: 0,
     previewQueue: Promise.resolve(),
     dragDepth: 0,
-    installPrompt: null,
-    usb: {
-      supported: false,
-      device: null,
-      endpointNumber: null,
-      interfaceNumber: null,
-      connected: false,
+    print: {
       busy: false,
+      loading: false,
+      ready: false,
+      available: false,
+      list: [],
+      selected: '',
+      recomendada: '',
+      predeterminada: '',
+      mensaje: '',
     },
-    sw: { registration: null, hadController: false, reloading: false },
   };
+
+  /** Puente nativo inyectado por src/tauri-bridge.js (null en navegador normal). */
+  function getBridge() {
+    const bridge = globalThis.__RECORTE_TAURI__;
+    return bridge && bridge.isTauri ? bridge : null;
+  }
 
   const reduceMotion = () => {
     try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; }
@@ -916,11 +936,12 @@
       'preview-legend', 'preview-dims', 'reset-btn', 'mode-full-sub', 'mode-interior-sub',
       'detect-note', 'detect-title', 'detect-detail', 'range-x', 'range-y', 'range-w', 'range-h',
       'val-x', 'val-y', 'val-w', 'val-h', 'rotate-btn', 'auto-rotation-btn', 'rotation-title',
-      'rotation-detail', 'print-btn', 'print-btn-label', 'print-hint', 'print-count', 'usb-btn',
-      'usb-panel', 'usb-dot', 'usb-status-text', 'usb-progress', 'usb-progress-bar',
-      'usb-disconnect-btn', 'usb-fineprint', 'download-btn', 'download-btn-label', 'download-btn-sub',
-      'net-pill', 'net-text', 'install-btn', 'help-btn', 'drop-overlay', 'busy-bar', 'busy-text',
-      'toast-region', 'print-frame', 'help-dialog', 'help-close', 'help-done', 'fatal-banner',
+      'rotation-detail', 'print-btn', 'print-btn-label', 'print-hint', 'print-count',
+      'printer-select', 'printer-refresh-btn', 'print-mode', 'print-panel', 'print-dot',
+      'print-status-text', 'print-progress', 'print-progress-bar', 'print-fineprint',
+      'download-btn', 'download-btn-label', 'download-btn-sub',
+      'net-pill', 'net-text', 'help-btn', 'drop-overlay', 'busy-bar', 'busy-text',
+      'toast-region', 'help-dialog', 'help-close', 'help-done', 'fatal-banner',
       'fatal-retry', 'app-version',
     ];
     for (const id of ids) {
@@ -1009,13 +1030,16 @@
   function syncActionButtons() {
     const item = getActiveItem();
     const locked = state.busy || !item;
-    const buttons = [el.printBtn, el.usbBtn, el.downloadBtn, el.resetBtn, el.rotateBtn, el.autoRotationBtn];
+    const buttons = [el.printBtn, el.downloadBtn, el.resetBtn, el.rotateBtn, el.autoRotationBtn];
     for (const button of buttons) {
       if (button) button.disabled = locked;
     }
     for (const input of el.modeInputs || []) input.disabled = locked;
     for (const range of Object.values(el.ranges || {})) if (range) range.disabled = locked;
     if (el.addFilesBtn) el.addFilesBtn.disabled = state.busy;
+    if (el.printerSelect) el.printerSelect.disabled = state.busy || state.print.loading || !state.print.available;
+    if (el.printerRefreshBtn) el.printerRefreshBtn.disabled = state.busy || state.print.loading;
+    if (el.printMode) el.printMode.disabled = state.busy || state.print.busy;
     if (el.batchList) {
       for (const button of el.batchList.querySelectorAll('button')) button.disabled = state.busy;
     }
@@ -1240,9 +1264,9 @@
     el.printCount.textContent = String(count);
     el.printBtnLabel.textContent = multi ? 'Imprimir lote en PL80E' : 'Imprimir en PL80E';
     el.printHint.textContent = multi
-      ? `Se abrirá el diálogo con las ${count} etiquetas en un solo PDF (una por página, 100 × 150 mm).`
-      : 'Se abrirá el diálogo de impresión con el papel ajustado a 100 × 150 mm.';
-    el.downloadBtnLabel.textContent = multi ? 'Descargar ZIP' : 'Descargar PDF';
+      ? `Se enviarán las ${count} etiquetas a la cola de la PL80E, una por trabajo (100 × 150 mm).`
+      : 'Envío directo a la cola de la PL80E: 100 × 150 mm, hueco 2 mm, 1 bit a 203 dpi. Sin diálogos ni Zadig.';
+    el.downloadBtnLabel.textContent = multi ? 'Guardar ZIP' : 'Guardar PDF';
     el.downloadBtnSub.textContent = multi ? `${count} PDFs + lote combinado` : 'Recorte individual';
 
     el.previewLegend.hidden = state.view === 'final';
@@ -1344,9 +1368,9 @@
 
   function getDocumentOptions() {
     return {
-      cMapUrl: CDN.cmaps,
+      cMapUrl: vendorUrl(VENDOR.cmaps),
       cMapPacked: true,
-      standardFontDataUrl: CDN.standardFonts,
+      standardFontDataUrl: vendorUrl(VENDOR.standardFonts),
     };
   }
 
@@ -1672,23 +1696,70 @@
     return file.type === 'application/pdf' || name.endsWith('.pdf');
   }
 
-  function openFilePicker() {
+  function libsMissingMessage() {
+    return 'Las librerías locales de PDF no están disponibles. Reinstala la aplicación o ejecuta «npm run build» para regenerarlas y vuelve a intentarlo.';
+  }
+
+  function pickFilesFallback() {
+    el.fileInput.click();
+  }
+
+  function fakePdfFile(name, bytes) {
+    return {
+      name,
+      type: 'application/pdf',
+      arrayBuffer: async () => bytes.slice().buffer,
+    };
+  }
+
+  function baseName(path) {
+    return String(path || '').split(/[\\/]/).pop() || 'etiqueta.pdf';
+  }
+
+  async function openFilePicker() {
     if (!state.libsReady) {
-      showToast('Las librerías de PDF aún no están disponibles. Comprueba tu conexión en la primera visita y pulsa «Reintentar».', 'error');
+      showToast(libsMissingMessage(), 'error');
       return;
     }
     if (state.busy) {
       showToast('Espera a que termine la tarea actual antes de añadir más PDFs.', 'info', { duration: 3200 });
       return;
     }
-    el.fileInput.click();
+    const bridge = getBridge();
+    if (!bridge) {
+      pickFilesFallback();
+      return;
+    }
+    try {
+      const selection = await bridge.openDialog({
+        title: 'Elegir etiquetas PDF',
+        multiple: true,
+        directory: false,
+        filters: [{ name: 'Documentos PDF', extensions: ['pdf'] }],
+      });
+      if (!selection) return;
+      const paths = Array.isArray(selection) ? selection : [selection];
+      if (!paths.length) return;
+      const files = [];
+      for (const path of paths) {
+        try {
+          const bytes = await bridge.readFile(path);
+          files.push(fakePdfFile(baseName(path), bytes));
+        } catch (error) {
+          showToast(`No se pudo leer «${baseName(path)}»: ${friendlyError(error)}.`, 'error');
+        }
+      }
+      if (files.length) handleFiles(files);
+    } catch (error) {
+      showToast(`No se pudieron abrir los PDFs: ${friendlyError(error)}.`, 'error');
+    }
   }
 
   async function handleFiles(fileList) {
     const files = Array.from(fileList || []);
     if (!files.length) return;
     if (!state.libsReady) {
-      showToast('Las librerías de PDF aún no están disponibles. Comprueba tu conexión en la primera visita y pulsa «Reintentar».', 'error');
+      showToast(libsMissingMessage(), 'error');
       return;
     }
     if (state.busy) {
@@ -1800,6 +1871,29 @@
     window.setTimeout(() => URL.revokeObjectURL(url), 45000);
   }
 
+  /**
+   * Guarda bytes en disco. Con Tauri usa el diálogo nativo de guardado y
+   * tauri-plugin-fs; en navegador (desarrollo) descarga con un enlace.
+   * Devuelve la ruta/nombre guardado o null si el usuario cancela.
+   */
+  async function saveBytes(bytes, suggestedName, filter) {
+    const bridge = getBridge();
+    if (bridge) {
+      // DialogFilter solo admite name/extensions (el mime es para el fallback web).
+      const dialogFilter = filter ? { name: filter.name, extensions: filter.extensions } : null;
+      const path = await bridge.saveDialog({
+        title: 'Guardar como',
+        defaultPath: suggestedName,
+        filters: dialogFilter ? [dialogFilter] : undefined,
+      });
+      if (!path) return null;
+      await bridge.writeFile(path, bytes);
+      return path;
+    }
+    triggerDownload(new Blob([bytes], { type: filter && filter.mime ? filter.mime : 'application/octet-stream' }), suggestedName);
+    return suggestedName;
+  }
+
   async function handleDownload() {
     if (state.busy || !state.libsReady) return;
     const items = state.items.slice();
@@ -1809,288 +1903,154 @@
       if (items.length === 1) {
         const bytes = await buildCroppedPdf(items[0]);
         const filename = outputPdfName(items[0]);
-        triggerDownload(new Blob([bytes], { type: 'application/pdf' }), filename);
-        showToast(`PDF descargado: ${filename}`, 'success');
+        const saved = await saveBytes(bytes, filename, { name: 'Documento PDF', extensions: ['pdf'], mime: 'application/pdf' });
+        if (saved) showToast(`PDF guardado: ${saved}`, 'success');
       } else {
         const result = await buildZipArchive(items);
         const blob = result instanceof Blob ? result : new Blob([result]);
-        const zipBlob = blob.type === 'application/zip' ? blob : new Blob([blob], { type: 'application/zip' });
-        triggerDownload(zipBlob, ZIP_FILE_NAME);
-        showToast(`ZIP descargado: ${ZIP_FILE_NAME} (${items.length} PDFs + lote combinado).`, 'success', { duration: 5200 });
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        const saved = await saveBytes(bytes, ZIP_FILE_NAME, { name: 'Archivo ZIP', extensions: ['zip'], mime: 'application/zip' });
+        if (saved) showToast(`ZIP guardado: ${saved} (${items.length} PDFs + lote combinado).`, 'success', { duration: 5200 });
       }
     } catch (error) {
-      showToast(`No se pudo generar la descarga: ${friendlyError(error)}.`, 'error');
+      showToast(`No se pudo guardar: ${friendlyError(error)}.`, 'error');
     } finally {
       setBusy(null);
     }
   }
 
   /* ------------------------------------------------------------------------
-   * 4.7 Impresión nativa (iframe oculto con Blob URL)
+   * 4.7 Impresión directa nativa (Winspool vía Tauri)
    * ---------------------------------------------------------------------- */
 
-  function openPrintFrame(url) {
-    return new Promise((resolve, reject) => {
-      const frame = el.printFrame;
-      let settled = false;
-      let launched = false;
-      let timer = 0;
+  const PRINT_FINEPRINT_DEFAULT = 'Impresión directa mediante la cola nativa de Windows (Winspool): papel 100 × 150 mm, hueco 2 mm, bitmap 1 bit de 800 × 1200 px. No requiere Zadig ni WebUSB.';
 
-      const finish = (result) => {
-        if (settled) return;
-        settled = true;
-        window.clearTimeout(timer);
-        resolve(result);
-      };
-      const fail = (error) => {
-        if (settled) return;
-        settled = true;
-        window.clearTimeout(timer);
-        reject(error);
-      };
-      const openFallbackTab = () => {
-        try {
-          const opened = window.open(url, '_blank', 'noopener');
-          return !!opened;
-        } catch {
-          return false;
-        }
-      };
-      const launch = () => {
-        window.setTimeout(() => {
-          if (settled) return;
-          try {
-            const win = frame.contentWindow;
-            if (!win) throw new Error('El navegador no expone el marco de impresión.');
-            win.focus();
-            win.print();
-            finish({ fallback: false });
-          } catch (error) {
-            if (openFallbackTab()) finish({ fallback: true });
-            else fail(error);
-          }
-        }, 420);
-      };
-
-      timer = window.setTimeout(() => {
-        if (settled) return;
-        if (openFallbackTab()) finish({ fallback: true });
-        else fail(new Error('El visor PDF del navegador no respondió.'));
-      }, 9000);
-
-      frame.onload = () => {
-        if (settled || launched) return;
-        launched = true;
-        launch();
-      };
-      frame.onerror = () => fail(new Error('No se pudo cargar el PDF en el marco de impresión.'));
-      frame.src = url;
-    });
+  function setPrintStatus(text, dotState) {
+    if (!el.printPanel) return;
+    el.printPanel.hidden = false;
+    el.printStatusText.textContent = text;
+    el.printDot.dataset.state = dotState || 'idle';
   }
 
-  async function handlePrint() {
-    if (state.busy || !state.libsReady) return;
-    const items = state.items.slice();
-    if (!items.length) return;
-    setBusy(items.length > 1 ? `Montando el PDF con las ${items.length} etiquetas…` : 'Preparando la etiqueta para imprimir…');
-    let url = null;
-    try {
-      const bytes = await buildCombinedPdf(items);
-      const blob = new Blob([bytes], { type: 'application/pdf' });
-      url = URL.createObjectURL(blob);
-      setBusy(null);
-      const result = await openPrintFrame(url);
-      if (result && result.fallback) {
-        showToast('El navegador no permitió imprimir dentro de la app: abrimos el PDF en una pestaña nueva. Pulsa Ctrl/Cmd + P y elige papel de 100 × 150 mm.', 'info', { duration: 9000 });
-      } else {
-        showToast(items.length > 1
-          ? `Diálogo abierto con ${items.length} etiquetas. Elige la PL80E, papel 100 × 150 mm, márgenes «ninguno» y escala 100 %.`
-          : 'Diálogo de impresión abierto. Elige la PL80E, papel 100 × 150 mm, márgenes «ninguno» y escala 100 %.', 'info', { duration: 8000 });
-      }
-      // Libera el visor PDF incrustado y el Blob cuando ya no hace falta.
-      window.setTimeout(() => {
-        if (!url) return;
-        try {
-          if (el.printFrame.getAttribute('src') === url) {
-            el.printFrame.onload = null;
-            el.printFrame.removeAttribute('src');
-          }
-        } catch { /* noop */ }
-        URL.revokeObjectURL(url);
-      }, 90000);
-    } catch (error) {
-      setBusy(null);
-      if (url) URL.revokeObjectURL(url);
-      showToast(`No se pudo preparar la impresión: ${friendlyError(error)}.`, 'error');
-    }
-  }
-
-  /* ------------------------------------------------------------------------
-   * 4.8 USB directo · WebUSB + TSPL
-   * ---------------------------------------------------------------------- */
-
-  function usbUnsupportedReason() {
-    if (typeof navigator === 'undefined' || !navigator.usb) {
-      return 'USB directo no está disponible en este navegador. Usa Chrome o Edge (escritorio o Android) o descarga el PDF para imprimirlo desde el visor.';
-    }
-    if (!window.isSecureContext) {
-      return 'USB directo necesita un contexto seguro (HTTPS o localhost). Abre la app desde HTTPS o localhost, o descarga el PDF.';
-    }
-    return '';
-  }
-
-  function setUsbStatus(text, dotState) {
-    el.usbPanel.hidden = false;
-    el.usbStatusText.textContent = text;
-    el.usbDot.dataset.state = dotState || 'idle';
-    el.usbDisconnectBtn.hidden = !(state.usb.connected && !state.usb.busy);
-  }
-
-  function setUsbProgress(percent, visible) {
+  function setPrintProgress(percent, visible) {
+    if (!el.printProgress) return;
     const value = clamp(percent, 0, 100);
-    el.usbProgress.hidden = !visible;
-    el.usbProgress.setAttribute('aria-valuenow', String(Math.round(value)));
-    el.usbProgressBar.style.width = visible ? `${value}%` : '0%';
+    el.printProgress.hidden = !visible;
+    el.printProgress.setAttribute('aria-valuenow', String(Math.round(value)));
+    el.printProgressBar.style.width = visible ? `${value}%` : '0%';
   }
 
-  function findUsbBulkOut(device) {
-    const configuration = device && device.configuration;
-    if (!configuration || !Array.isArray(configuration.interfaces)) return null;
-    const candidates = [];
-    for (const iface of configuration.interfaces) {
-      const alternates = Array.isArray(iface.alternates) ? iface.alternates : (iface.alternate ? [iface.alternate] : []);
-      for (const alt of alternates) {
-        const endpoints = Array.isArray(alt.endpoints) ? alt.endpoints : [];
-        for (const endpoint of endpoints) {
-          if (endpoint.direction === 'out' && endpoint.type === 'bulk') {
-            candidates.push({
-              interfaceNumber: iface.interfaceNumber,
-              alternateSetting: alt.alternateSetting,
-              interfaceClass: alt.interfaceClass,
-              endpointNumber: endpoint.endpointNumber,
-            });
-          }
-        }
+  function populatePrinterSelect() {
+    if (!el.printerSelect) return;
+    const list = state.print.list;
+    el.printerSelect.textContent = '';
+    if (!list.length) {
+      const option = document.createElement('option');
+      option.value = '';
+      option.textContent = state.print.mensaje || 'Sin impresoras disponibles';
+      el.printerSelect.appendChild(option);
+      el.printerSelect.disabled = true;
+      return;
+    }
+    for (const printer of list) {
+      const option = document.createElement('option');
+      option.value = printer.nombre;
+      const tags = [];
+      if (printer.esPl80e) tags.push('PL80E detectada');
+      if (printer.predeterminada) tags.push('predeterminada');
+      option.textContent = tags.length ? `${printer.nombre} · ${tags.join(' · ')}` : printer.nombre;
+      el.printerSelect.appendChild(option);
+    }
+    el.printerSelect.value = state.print.selected || list[0].nombre;
+    el.printerSelect.disabled = state.busy || state.print.loading;
+  }
+
+  async function refreshPrinters(silent = false) {
+    const bridge = getBridge();
+    if (!bridge) {
+      state.print.loading = false;
+      state.print.ready = true;
+      state.print.available = false;
+      state.print.list = [];
+      state.print.selected = '';
+      state.print.mensaje = 'Solo app de escritorio';
+      if (el.printFineprint) {
+        el.printFineprint.textContent = 'Vista de desarrollo en navegador: la impresión directa solo está disponible en la app de escritorio para Windows. Usa «Guardar PDF/ZIP».';
       }
+      populatePrinterSelect();
+      syncActionButtons();
+      return;
     }
-    if (!candidates.length) return null;
-    candidates.sort((a, b) => Number(b.interfaceClass === 7) - Number(a.interfaceClass === 7));
-    return candidates[0];
-  }
-
-  async function ensureUsbConnection() {
-    if (state.usb.connected && state.usb.device && state.usb.device.opened) return state.usb;
-    let device = state.usb.device;
-    if (!device) {
-      setUsbStatus('Selecciona tu PL80E en la ventana del navegador…', 'connecting');
-      const usb = navigator.usb;
-      device = await usb.requestDevice({ filters: [] });
+    if (state.print.loading) return;
+    state.print.loading = true;
+    if (el.printerSelect && !state.print.list.length) {
+      const option = document.createElement('option');
+      option.value = '';
+      option.textContent = 'Buscando impresoras…';
+      el.printerSelect.textContent = '';
+      el.printerSelect.appendChild(option);
+      el.printerSelect.disabled = true;
     }
-    if (!device) {
-      const error = new Error('No se seleccionó ninguna impresora.');
-      error.name = 'NotFoundError';
-      throw error;
-    }
-
-    setUsbStatus('Abriendo la impresora USB…', 'connecting');
+    syncActionButtons();
     try {
-      if (!device.opened) await device.open();
-      if (!device.configuration) {
-        const configs = Array.isArray(device.configurations) ? device.configurations : [];
-        await device.selectConfiguration(configs.length ? configs[0].configurationValue : 1);
+      const result = await bridge.invoke('listar_impresoras');
+      const list = Array.isArray(result && result.impresoras) ? result.impresoras : [];
+      state.print.list = list;
+      state.print.recomendada = (result && result.recomendada) || '';
+      state.print.predeterminada = (result && result.predeterminada) || '';
+      state.print.mensaje = (result && result.mensaje) || '';
+      state.print.available = list.length > 0;
+      const names = list.map((printer) => printer.nombre);
+      const previous = state.print.selected;
+      state.print.selected = names.includes(previous) ? previous : (state.print.recomendada || names[0] || '');
+      state.print.ready = true;
+      if (el.printFineprint) {
+        el.printFineprint.textContent = state.print.available
+          ? PRINT_FINEPRINT_DEFAULT
+          : (state.print.mensaje || 'No se han encontrado impresoras instaladas en Windows.');
       }
-      const candidate = findUsbBulkOut(device);
-      if (!candidate) {
-        throw new Error('La impresora no expone ninguna interfaz USB con salida bulk.');
-      }
-      await device.claimInterface(candidate.interfaceNumber);
-
-      const iface = device.configuration
-        ? device.configuration.interfaces.find((entry) => entry.interfaceNumber === candidate.interfaceNumber)
-        : null;
-      const currentAlt = iface && iface.alternate ? iface.alternate.alternateSetting : 0;
-      if (candidate.alternateSetting !== currentAlt) {
-        try {
-          await device.selectAlternateInterface(candidate.interfaceNumber, candidate.alternateSetting);
-        } catch {
-          // Si el endpoint ya está activo en la alternativa actual, seguimos.
+      if (!silent) {
+        if (state.print.available) {
+          const chosen = list.find((printer) => printer.nombre === state.print.selected);
+          showToast(`Impresora seleccionada: ${state.print.selected}${chosen && chosen.esPl80e ? ' (PL80E detectada)' : ''}.`, 'success', { duration: 3600 });
+        } else {
+          showToast(state.print.mensaje || 'No se han encontrado impresoras instaladas.', 'info');
         }
       }
-
-      state.usb.device = device;
-      state.usb.endpointNumber = candidate.endpointNumber;
-      state.usb.interfaceNumber = candidate.interfaceNumber;
-      state.usb.connected = true;
-      return state.usb;
     } catch (error) {
-      try { await device.close(); } catch { /* noop */ }
-      if (state.usb.device === device) state.usb.device = null;
-      state.usb.connected = false;
-      state.usb.endpointNumber = null;
-      state.usb.interfaceNumber = null;
-      throw error;
+      state.print.list = [];
+      state.print.available = false;
+      state.print.ready = true;
+      state.print.selected = '';
+      state.print.mensaje = typeof error === 'string' ? error : (error && error.message ? String(error.message) : String(error || 'No se pudieron listar las impresoras.'));
+      if (el.printFineprint) el.printFineprint.textContent = state.print.mensaje;
+      if (!silent) showToast(state.print.mensaje, 'error');
+    } finally {
+      state.print.loading = false;
+      populatePrinterSelect();
+      syncActionButtons();
     }
   }
 
-  async function releaseUsbConnection(showStatus = true) {
-    const device = state.usb.device;
-    const wasConnected = state.usb.connected;
-    const interfaceNumber = state.usb.interfaceNumber;
-    state.usb.device = null;
-    state.usb.connected = false;
-    state.usb.endpointNumber = null;
-    state.usb.interfaceNumber = null;
-    if (device) {
-      if (wasConnected && interfaceNumber !== null) {
-        try { await device.releaseInterface(interfaceNumber); } catch { /* noop */ }
-      }
-      try { if (device.opened) await device.close(); } catch { /* noop */ }
+  function initPrint() {
+    if (el.printerSelect) {
+      el.printerSelect.addEventListener('change', () => {
+        state.print.selected = el.printerSelect.value || '';
+      });
     }
-    if (showStatus) {
-      setUsbStatus(wasConnected ? 'Impresora desconectada.' : 'Sin impresora conectada.', 'idle');
-      setUsbProgress(0, false);
+    if (el.printerRefreshBtn) {
+      el.printerRefreshBtn.addEventListener('click', () => refreshPrinters(false));
     }
-    el.usbDisconnectBtn.hidden = true;
-  }
-
-  function humanUsbError(error) {
-    const name = error && error.name ? error.name : '';
-    const message = error && error.message ? String(error.message) : String(error || '');
-    if (name === 'NotFoundError' || name === 'AbortError') return 'No se seleccionó ninguna impresora.';
-    if (name === 'SecurityError') return 'El navegador ha bloqueado el acceso USB. Comprueba que la app se abre en HTTPS o localhost y que has concedido el permiso.';
-    if (/interfaz USB con salida bulk/i.test(message)) {
-      return 'La impresora no expone una salida USB bulk utilizable. Prueba con otro cable o puerto, o usa el diálogo de impresión.';
+    if (el.printMode) {
+      el.printMode.addEventListener('change', () => {
+        if (el.printMode.value === 'pdf') {
+          setPrintStatus('Modo PDF: el controlador de Windows decide el papel; configura 100 × 150 mm en la impresora.', 'idle');
+        } else {
+          setPrintStatus('Modo directo TSPL: 100 × 150 mm, hueco 2 mm, 1 bit a 203 dpi.', 'idle');
+        }
+      });
     }
-    if (name === 'InvalidStateError' || /claim|access|open|busy|in use/i.test(message)) {
-      return 'No se pudo abrir la impresora USB. En Windows puede hacer falta instalar el driver WinUSB (por ejemplo con Zadig); cierra también otros programas que la estén usando.';
-    }
-    if (name === 'NetworkError' || /transfer|disconnect|stall|babble|USBDI|USB_WRITE/i.test(message)) {
-      return 'Se perdió la comunicación con la impresora durante el envío. Comprueba el cable y que siga encendida; vuelve a pulsar «USB directo».';
-    }
-    return `No se pudo enviar por USB: ${message || 'error desconocido'}.`;
-  }
-
-  async function sendUsbBuffer(device, endpointNumber, buffer, onBytes) {
-    let offset = 0;
-    while (offset < buffer.length) {
-      const end = Math.min(offset + TSPL.CHUNK_SIZE, buffer.length);
-      const chunk = buffer.subarray(offset, end);
-      const result = await device.transferOut(endpointNumber, chunk);
-      const written = result && Number.isFinite(result.bytesWritten) ? result.bytesWritten : 0;
-      if (!result || result.status !== 'ok' || written <= 0) {
-        const error = new Error(`Transferencia USB incompleta (${result ? result.status : 'sin respuesta'}).`);
-        error.name = 'NetworkError';
-        throw error;
-      }
-      offset += written;
-      if (onBytes) onBytes(written);
-    }
-  }
-
-  async function sendUsbParts(device, endpointNumber, parts, onBytes) {
-    await sendUsbBuffer(device, endpointNumber, parts.header, onBytes);
-    await sendUsbBuffer(device, endpointNumber, parts.data, onBytes);
-    await sendUsbBuffer(device, endpointNumber, parts.footer, onBytes);
+    refreshPrinters(true);
   }
 
   /** Genera el PDF recortado de una etiqueta y lo rasteriza a 800 × 1200 px, 1 bit. */
@@ -2135,150 +2095,140 @@
     }
   }
 
-  async function handleUsb() {
-    if (state.busy || state.usb.busy || !state.items.length) return;
-    const reason = usbUnsupportedReason();
-    if (reason) {
-      setUsbStatus(reason, 'error');
-      el.usbDisconnectBtn.hidden = true;
-      showToast(reason, 'error', { duration: 7000 });
+  /** Une cabecera TSPL + bitmap 1 bit + pie en un único trabajo RAW. */
+  function tsplJobFromBitmap(bitmap) {
+    const parts = buildTsplParts(bitmap, TextEncoder);
+    const job = new Uint8Array(tsplJobBytes(parts));
+    job.set(parts.header, 0);
+    job.set(parts.data, parts.header.length);
+    job.set(parts.footer, parts.header.length + parts.data.length);
+    return job;
+  }
+
+  function nativeError(error) {
+    const message = typeof error === 'string'
+      ? error
+      : (error && error.message ? String(error.message) : String(error || 'Error desconocido'));
+    return /^No se pudo/i.test(message) ? message : `No se pudo imprimir: ${message}`;
+  }
+
+  async function handlePrint() {
+    if (state.busy || state.print.busy || !state.libsReady) return;
+    const items = state.items.slice();
+    if (!items.length) return;
+    const bridge = getBridge();
+    if (!bridge) {
+      showToast('La impresión directa solo está disponible en la app de escritorio para Windows. Puedes guardar el PDF o el ZIP.', 'info', { duration: 7000 });
       return;
     }
-    if (!state.libsReady) return;
-
-    const items = state.items.slice();
-    state.usb.busy = true;
-    setUsbProgress(0, false);
-    setBusy(items.length > 1 ? `Preparando ${items.length} etiquetas para USB…` : 'Preparando la etiqueta para USB…');
+    if (!state.print.available) await refreshPrinters(true);
+    const printer = state.print.selected || (el.printerSelect && el.printerSelect.value) || state.print.recomendada;
+    if (!printer) {
+      const message = state.print.mensaje || 'No hay impresoras disponibles. Conecta e instala la PL80E y pulsa actualizar.';
+      setPrintStatus(message, 'error');
+      showToast(message, 'error', { duration: 7000 });
+      return;
+    }
+    const mode = el.printMode && el.printMode.value === 'pdf' ? 'pdf' : 'tspl';
+    state.print.busy = true;
+    setPrintProgress(0, false);
+    syncActionButtons();
     try {
-      await ensureUsbConnection();
-      const emptyBitmap = new Uint8Array(TSPL.BYTES_PER_ROW * TSPL.RASTER_HEIGHT);
-      const bytesPerJob = tsplJobBytes(buildTsplParts(emptyBitmap, TextEncoder));
-      const totalBytes = bytesPerJob * items.length;
-      let sentBytes = 0;
-      setUsbProgress(0, true);
-
-      for (let i = 0; i < items.length; i += 1) {
-        const item = items[i];
-        setUsbStatus(`Rasterizando etiqueta ${i + 1} de ${items.length} (800 × 1200 px, 1 bit)…`, 'busy');
-        const bitmap = await rasterizeItemToBitmap(item);
-        const parts = buildTsplParts(bitmap, TextEncoder);
-        setUsbStatus(`Enviando etiqueta ${i + 1} de ${items.length} a la PL80E…`, 'busy');
-        await sendUsbParts(state.usb.device, state.usb.endpointNumber, parts, (written) => {
-          sentBytes += written;
-          setUsbProgress((sentBytes / totalBytes) * 100, true);
-        });
-      }
-
-      setUsbProgress(100, true);
-      setUsbStatus(items.length > 1
-        ? `${items.length} etiquetas enviadas. La impresora debería empezar a imprimir.`
-        : 'Etiqueta enviada. La impresora debería empezar a imprimir.', 'connected');
-      showToast(items.length > 1
-        ? `${items.length} etiquetas enviadas por USB a la PL80E.`
-        : 'Etiqueta enviada por USB a la PL80E.', 'success');
-    } catch (error) {
-      const cancelled = error && (error.name === 'NotFoundError' || error.name === 'AbortError');
-      if (cancelled) {
-        setUsbStatus('No se seleccionó ninguna impresora. Pulsa «USB directo» para intentarlo de nuevo.', 'idle');
-        setUsbProgress(0, false);
+      if (mode === 'tspl') {
+        setBusy(items.length > 1 ? `Preparando ${items.length} etiquetas para la PL80E…` : 'Preparando la etiqueta para la PL80E…');
+        for (let i = 0; i < items.length; i += 1) {
+          const prefix = items.length > 1 ? `Etiqueta ${i + 1} de ${items.length}: ` : '';
+          setPrintStatus(`${prefix}rasterizando a 800 × 1200 px (1 bit)…`, 'busy');
+          setBusy(`${prefix}rasterizando para la PL80E…`);
+          const bitmap = await rasterizeItemToBitmap(items[i]);
+          const job = tsplJobFromBitmap(bitmap);
+          setPrintStatus(`${prefix}enviando ${job.length} bytes a «${printer}»…`, 'busy');
+          setBusy(`${prefix}enviando a «${printer}»…`);
+          await bridge.invoke('imprimir_directo_pl80e', {
+            pdfBytes: Array.from(job),
+            nombreImpresora: printer,
+            modoTspl: true,
+          });
+          setPrintProgress(((i + 1) / items.length) * 100, true);
+        }
+        const message = items.length > 1
+          ? `${items.length} etiquetas enviadas a «${printer}» (TSPL, 100 × 150 mm).`
+          : `Etiqueta enviada a «${printer}» (TSPL, 100 × 150 mm).`;
+        setPrintStatus(message, 'connected');
+        showToast(message, 'success', { duration: 5600 });
       } else {
-        const message = humanUsbError(error);
-        if (state.usb.device) await releaseUsbConnection(false);
-        setUsbStatus(message, 'error');
-        setUsbProgress(0, false);
-        showToast(message, 'error');
+        setBusy(items.length > 1 ? `Generando el PDF con ${items.length} etiquetas…` : 'Generando el PDF recortado…');
+        setPrintStatus('Generando el PDF del lote…', 'busy');
+        const pdf = await buildCombinedPdf(items);
+        setPrintStatus(`Enviando el PDF a «${printer}» mediante el controlador de Windows…`, 'busy');
+        const result = await bridge.invoke('imprimir_directo_pl80e', {
+          pdfBytes: Array.from(pdf),
+          nombreImpresora: printer,
+          modoTspl: false,
+        });
+        const message = result && result.mensaje ? String(result.mensaje) : `PDF enviado a «${printer}».`;
+        setPrintProgress(100, true);
+        setPrintStatus(message, 'connected');
+        showToast(message, 'success', { duration: 7000 });
       }
+    } catch (error) {
+      const message = nativeError(error);
+      setPrintProgress(0, false);
+      setPrintStatus(message, 'error');
+      showToast(message, 'error', { duration: 9000 });
     } finally {
-      state.usb.busy = false;
+      state.print.busy = false;
       setBusy(null);
-      el.usbDisconnectBtn.hidden = !state.usb.connected;
       syncActionButtons();
     }
   }
 
-  function initUsb() {
-    state.usb.supported = typeof navigator !== 'undefined' && !!navigator.usb && window.isSecureContext;
-    if (!state.usb.supported) {
-      const reason = usbUnsupportedReason();
-      el.usbFineprint.textContent = reason;
-    } else {
-      navigator.usb.addEventListener('disconnect', (event) => {
-        if (state.usb.device && event.device === state.usb.device) {
-          state.usb.device = null;
-          state.usb.connected = false;
-          state.usb.endpointNumber = null;
-          state.usb.interfaceNumber = null;
-          if (!state.usb.busy) {
-            setUsbStatus('La impresora USB se ha desconectado.', 'idle');
-            setUsbProgress(0, false);
-            showToast('La impresora USB se ha desconectado.', 'info', { duration: 3600 });
-          }
-          el.usbDisconnectBtn.hidden = true;
-        }
-      });
-    }
-    el.usbBtn.addEventListener('click', handleUsb);
-    el.usbDisconnectBtn.addEventListener('click', async () => {
-      if (state.usb.busy) return;
-      await releaseUsbConnection(true);
-      showToast('Impresora USB desconectada.', 'info', { duration: 3000 });
-    });
-  }
-
   /* ------------------------------------------------------------------------
-   * 4.9 Red, instalación, ayuda, arrastrar y soltar
+   * 4.8 Estado, ayuda, arrastrar y soltar
    * ---------------------------------------------------------------------- */
 
-  function updateNetworkStatus(announce = false) {
-    const online = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
-    el.netPill.dataset.state = online ? 'online' : 'offline';
-    el.netText.textContent = online ? 'Online' : 'Sin conexión';
-    el.netPill.title = online
-      ? 'Conexión disponible'
-      : 'Sin conexión: la app sigue funcionando con lo ya cargado en el dispositivo';
-    if (announce) {
-      showToast(online
-        ? 'De nuevo en línea.'
-        : 'Sin conexión. La app sigue funcionando en local con lo que ya tiene cargado.', online ? 'info' : 'info', { duration: 3600 });
+  function initStatusPill() {
+    const bridge = getBridge();
+    if (bridge) {
+      el.netPill.dataset.state = 'online';
+      el.netText.textContent = 'Local · sin conexión';
+      el.netPill.title = 'Aplicación de escritorio: todo se procesa en este equipo, sin conexión a internet';
+      return;
     }
-  }
-
-  function initNetwork() {
+    const updateNetworkStatus = (announce = false) => {
+      const online = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
+      el.netPill.dataset.state = online ? 'online' : 'offline';
+      el.netText.textContent = online ? 'Navegador · dev' : 'Navegador · sin red';
+      el.netPill.title = 'Vista de desarrollo en navegador (sin impresión directa)';
+      if (announce) showToast(online ? 'De nuevo en línea.' : 'Sin conexión.', 'info', { duration: 3200 });
+    };
     updateNetworkStatus(false);
     window.addEventListener('online', () => updateNetworkStatus(true));
     window.addEventListener('offline', () => updateNetworkStatus(true));
   }
 
-  function initInstall() {
-    window.addEventListener('beforeinstallprompt', (event) => {
-      event.preventDefault();
-      state.installPrompt = event;
-      el.installBtn.hidden = false;
-    });
-    el.installBtn.addEventListener('click', async () => {
-      const promptEvent = state.installPrompt;
-      if (!promptEvent) {
-        el.installBtn.hidden = true;
-        return;
+  async function loadNativePaths(paths) {
+    const bridge = getBridge();
+    if (!bridge || !Array.isArray(paths) || !paths.length) return;
+    const files = [];
+    let skipped = 0;
+    for (const path of paths) {
+      const name = baseName(path);
+      if (!/\.pdf$/i.test(name)) {
+        skipped += 1;
+        continue;
       }
-      state.installPrompt = null;
-      el.installBtn.hidden = true;
       try {
-        await promptEvent.prompt();
-        const choice = await promptEvent.userChoice;
-        if (choice && choice.outcome !== 'accepted') {
-          showToast('Instalación cancelada. Puedes instalarla más tarde desde el menú del navegador.', 'info', { duration: 3600 });
-        }
-      } catch {
-        /* El navegador gestiona el diálogo; si falla, no bloqueamos la app. */
+        const bytes = await bridge.readFile(path);
+        files.push(fakePdfFile(name, bytes));
+      } catch (error) {
+        showToast(`No se pudo leer «${name}»: ${friendlyError(error)}.`, 'error');
       }
-    });
-    window.addEventListener('appinstalled', () => {
-      state.installPrompt = null;
-      el.installBtn.hidden = true;
-      showToast('RecortePL80E se ha instalado como aplicación.', 'success');
-    });
+    }
+    if (skipped > 0) {
+      showToast(`${skipped} archivo${skipped > 1 ? 's' : ''} ignorado${skipped > 1 ? 's' : ''}: solo se admiten PDFs.`, 'info', { duration: 4200 });
+    }
+    if (files.length) handleFiles(files);
   }
 
   function openHelp() {
@@ -2316,10 +2266,31 @@
 
   function initDragAndDrop() {
     const showDrop = (show) => {
-      el.dropOverlay.hidden = !show;
-      el.dropzone.classList.toggle('is-over', show);
+      if (el.dropOverlay) el.dropOverlay.hidden = !show;
+      if (el.dropzone) el.dropzone.classList.toggle('is-over', show);
       document.body.classList.toggle('is-dragging', show);
     };
+
+    const bridge = getBridge();
+    if (bridge && typeof bridge.onDragDrop === 'function') {
+      // Arrastrar y soltar nativo de Tauri (archivos desde el Explorador de Windows).
+      bridge.onDragDrop((payload) => {
+        if (!payload || !payload.type) return;
+        if (payload.type === 'enter' || payload.type === 'over') {
+          showDrop(true);
+        } else if (payload.type === 'leave') {
+          showDrop(false);
+        } else if (payload.type === 'drop') {
+          showDrop(false);
+          loadNativePaths(payload.paths);
+        }
+      });
+      window.addEventListener('blur', () => showDrop(false));
+      return;
+    }
+
+    // Fallback HTML5 para desarrollo en navegador (en Tauri el arrastre nativo
+    // lo intercepta la ventana y no dispara eventos HTML5).
     const hasFiles = (event) => {
       const dt = event.dataTransfer;
       if (!dt) return false;
@@ -2367,55 +2338,6 @@
     });
     window.addEventListener('blur', () => { if (state.dragDepth > 0) reset(); });
     document.addEventListener('dragend', reset);
-  }
-
-  function initServiceWorker() {
-    if (!('serviceWorker' in navigator)) return;
-    const host = location.hostname;
-    const secure = window.isSecureContext || host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
-    if (!secure) return;
-
-    state.sw.hadController = !!navigator.serviceWorker.controller;
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (!state.sw.hadController) {
-        // Primera instalación: clients.claim() toma el control sin recargar.
-        state.sw.hadController = true;
-        return;
-      }
-      if (state.sw.reloading) return;
-      state.sw.reloading = true;
-      location.reload();
-    });
-
-    const offerUpdate = (worker) => {
-      if (!worker) return;
-      showToast('Hay una versión nueva de RecortePL80E disponible.', 'info', {
-        duration: 14000,
-        actionLabel: 'Actualizar',
-        onAction: () => {
-          try { worker.postMessage({ type: 'SKIP_WAITING' }); } catch { /* noop */ }
-        },
-      });
-    };
-
-    const register = () => {
-      navigator.serviceWorker.register('./sw.js', { scope: './' }).then((registration) => {
-        state.sw.registration = registration;
-        if (registration.waiting) offerUpdate(registration.waiting);
-        registration.addEventListener('updatefound', () => {
-          const worker = registration.installing;
-          if (!worker) return;
-          worker.addEventListener('statechange', () => {
-            if (worker.state === 'installed' && navigator.serviceWorker.controller) offerUpdate(worker);
-          });
-        });
-      }).catch((error) => {
-        console.warn('[PWA] No se pudo registrar el service worker:', error);
-      });
-    };
-
-    if (document.readyState === 'complete') register();
-    else window.addEventListener('load', register, { once: true });
   }
 
   /* ------------------------------------------------------------------------
@@ -2469,30 +2391,13 @@
     el.downloadBtn.addEventListener('click', handleDownload);
   }
 
-  function initLocalServerHeartbeat() {
-    // Solo con el servidor local del instalador (servidor.ps1): mantiene el
-    // proceso vivo mientras la ventana de la app siga abierta. Al cerrarla,
-    // los latidos cesan y el servidor se apaga solo tras unos segundos.
-    const localHost = /^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname);
-    const port = Number(location.port);
-    if (!localHost || !Number.isInteger(port) || port < 8765 || port > 8835) return;
-    const ping = () => {
-      fetch('__ping', { cache: 'no-store', keepalive: true }).catch(() => {});
-    };
-    ping();
-    window.setInterval(ping, 4000);
-    document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) ping();
-    });
-  }
-
   function boot() {
     cacheElements();
     state.libsReady = !!(globalThis.PDFLib && globalThis.pdfjsLib && globalThis.JSZip);
     if (el.appVersion) el.appVersion.textContent = `v${APP_VERSION}`;
     if (state.libsReady) {
       try {
-        globalThis.pdfjsLib.GlobalWorkerOptions.workerSrc = CDN.pdfWorker;
+        globalThis.pdfjsLib.GlobalWorkerOptions.workerSrc = vendorUrl(VENDOR.pdfWorker);
       } catch { /* noop */ }
     }
 
@@ -2500,13 +2405,10 @@
     showWorkspace(false);
     setBusy(null);
     initFatalBanner();
-    initNetwork();
-    initInstall();
+    initStatusPill();
+    initPrint();
     initHelp();
-    initUsb();
     initDragAndDrop();
-    initServiceWorker();
-    initLocalServerHeartbeat();
     bindEvents();
     syncActionButtons();
 
@@ -2515,6 +2417,8 @@
         getState: () => state,
         getActiveItem,
         analyzeAndLoad: handleFiles,
+        refreshPrinters,
+        handlePrint,
       });
     }
   }
@@ -2525,7 +2429,7 @@
 
   const publicApi = {
     APP_VERSION,
-    CDN,
+    VENDOR,
     A4,
     FALLBACK_FRAME,
     INNER_REFERENCE_X,
@@ -2568,6 +2472,7 @@
     TSPL_FOOTER_TEXT,
     buildTsplParts,
     tsplJobBytes,
+    tsplJobFromBitmap,
     formatNumber,
     formatPt,
     formatMm,
@@ -2578,7 +2483,32 @@
     module.exports = publicApi;
   }
 
-  if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+  function startApp() {
+    if (globalThis.__RECORTE_APP_STARTED__) return;
+    globalThis.__RECORTE_APP_STARTED__ = true;
     boot();
+  }
+
+  if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+    if (!globalThis.__TAURI_INTERNALS__ || getBridge()) {
+      startApp();
+    } else {
+      // El puente nativo es un módulo (puede evaluarse justo después de este
+      // script): esperamos a su evento para arrancar ya con Tauri detectado
+      // (impresoras, diálogos nativos, arrastrar y soltar).
+      let arrancado = false;
+      const arrancar = () => {
+        if (arrancado) return;
+        arrancado = true;
+        startApp();
+      };
+      window.addEventListener('recorte-tauri-ready', arrancar, { once: true });
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', arrancar, { once: true });
+      } else {
+        window.setTimeout(arrancar, 0);
+      }
+      window.setTimeout(arrancar, 3000);
+    }
   }
 })();
