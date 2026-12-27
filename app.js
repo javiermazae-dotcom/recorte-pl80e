@@ -24,7 +24,7 @@
    * 1. CONSTANTES Y UTILIDADES PURAS
    * ====================================================================== */
 
-  const APP_VERSION = '1.2.0';
+  const APP_VERSION = '1.2.1';
   const PT_TO_MM = 25.4 / 72;
 
   /** Rutas locales (relativas a document.baseURI) de las librerías empaquetadas. */
@@ -791,8 +791,9 @@
 
   /**
    * Empaqueta píxeles (RGBA o escala de grises) en un bitmap TSPL de 1 bit,
-   * MSB primero, 1 = negro, filas de `width / 8` bytes. El umbral es nítido:
-   * gris < threshold → negro; gris >= threshold → blanco.
+   * MSB primero, 0 = negro (punto impreso), 1 = blanco, filas de `width / 8`
+   * bytes. El umbral es nítido: gris < threshold → negro; gris >= threshold →
+   * blanco. Los bits de relleno de la última columna quedan en 1 (blanco).
    */
   function packBitmap1Bit(pixels, width = TSPL.RASTER_WIDTH, height = TSPL.RASTER_HEIGHT, threshold = TSPL.THRESHOLD) {
     const count = width * height;
@@ -801,7 +802,7 @@
       throw new Error('El búfer de píxeles no tiene el tamaño esperado.');
     }
     const rowBytes = Math.ceil(width / 8);
-    const out = new Uint8Array(rowBytes * height);
+    const out = new Uint8Array(rowBytes * height).fill(0xFF);
     for (let y = 0; y < height; y += 1) {
       const dstRow = y * rowBytes;
       const srcRow = y * width * (grayMode ? 1 : 4);
@@ -819,7 +820,7 @@
           const lum = (299 * r + 587 * g + 114 * b) / 1000;
           gray = a >= 255 ? lum : (lum * a + 255 * (255 - a)) / 255;
         }
-        if (gray < threshold) out[dstRow + (x >> 3)] |= 0x80 >> (x & 7);
+        if (gray < threshold) out[dstRow + (x >> 3)] &= ~(0x80 >> (x & 7));
       }
     }
     return out;

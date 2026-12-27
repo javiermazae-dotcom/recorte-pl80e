@@ -38,11 +38,15 @@ jobs:
       - name: Instalar dependencias del frontend
         run: npm ci
 
-      # Compila el frontend con Vite (npm run build), compila Rust en release y
-      # genera el instalador NSIS. El instalador por defecto se llama
-      # RecortePL80E_<versión>_x64-setup.exe; abajo se renombra a RecortePL80E_Setup.exe.
-      - name: Compilar app de escritorio y empaquetador NSIS
-        run: npm run desktop:build -- --bundles nsis
+      # 1) Compila el frontend con Vite y el ejecutable release de la app en
+      #    src-tauri/target/release/RecortePL80E.exe (sin empaquetador NSIS).
+      - name: Compilar app de escritorio (portable)
+        run: npm run desktop:build -- --no-bundle
+
+      # 2) Compila el instalador propio de Tauri v2. Include_bytes! incrusta el
+      #    RecortePL80E.exe recién generado en src-tauri/target/release/recorte-setup.exe.
+      - name: Compilar instalador personalizado
+        run: npm run desktop:installer
 
       - name: Preparar artefactos de publicación
         shell: pwsh
@@ -50,9 +54,9 @@ jobs:
           $ErrorActionPreference = 'Stop'
           New-Item -ItemType Directory -Path release-assets -Force | Out-Null
 
-          $installer = Get-ChildItem -Path 'src-tauri/target/release/bundle/nsis' -Filter '*-setup.exe' | Select-Object -First 1
-          if (-not $installer) { throw 'No se encontró el instalador NSIS (*-setup.exe).' }
-          Copy-Item -LiteralPath $installer.FullName -Destination 'release-assets/RecortePL80E_Setup.exe' -Force
+          $installer = Join-Path 'src-tauri/target/release' 'recorte-setup.exe'
+          if (-not (Test-Path -LiteralPath $installer)) { throw "No se encontró el instalador personalizado: $installer" }
+          Copy-Item -LiteralPath $installer -Destination 'release-assets/RecortePL80E_Setup.exe' -Force
 
           $portable = Join-Path 'src-tauri/target/release' 'RecortePL80E.exe'
           if (-not (Test-Path -LiteralPath $portable)) { throw "No se encontró el ejecutable portable: $portable" }

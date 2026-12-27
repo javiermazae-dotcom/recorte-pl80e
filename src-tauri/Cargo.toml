@@ -1,6 +1,6 @@
 [package]
 name = "recorte-pl80e"
-version = "1.2.0"
+version = "1.2.1"
 description = "RecortePL80E · Recorta etiquetas de Vinted/InPost y las imprime directamente en una PL80E (100 × 150 mm)"
 authors = ["Javier Maza"]
 edition = "2021"

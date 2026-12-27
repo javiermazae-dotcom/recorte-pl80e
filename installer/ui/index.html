@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Instalador de RecortePL80E</title>
+  <link rel="icon" href="assets/favicon-64.png" sizes="64x64" type="image/png">
+  <link rel="stylesheet" href="estilos.css">
+  <script defer src="instalador.js"></script>
+</head>
+<body data-modo="instalar">
+  <div class="ventana" id="ventana">
+    <header class="barra" data-tauri-drag-region>
+      <div class="barra-marca" data-tauri-drag-region>
+        <img src="assets/icon-192.png" width="20" height="20" alt="" draggable="false" data-tauri-drag-region>
+        <span class="barra-nombre" data-tauri-drag-region>Recorte<em>PL80E</em></span>
+        <span class="barra-separador" data-tauri-drag-region>·</span>
+        <span class="barra-sub" id="barra-sub" data-tauri-drag-region>Instalador</span>
+      </div>
+      <div class="barra-controles">
+        <button class="ctrl" id="btn-minimizar" type="button" aria-label="Minimizar" title="Minimizar">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h8"/></svg>
+        </button>
+        <button class="ctrl ctrl-cerrar" id="btn-cerrar" type="button" aria-label="Cerrar" title="Cerrar">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="m2.5 2.5 7 7m0-7-7 7"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="contenido">
+      <aside class="lateral" aria-hidden="false">
+        <div class="brillo brillo-uno"></div>
+        <div class="brillo brillo-dos"></div>
+
+        <div class="marca-bloque">
+          <div class="logo-caja">
+            <img src="assets/icon-192.png" width="76" height="76" alt="Icono de RecortePL80E" draggable="false">
+          </div>
+          <h1 class="marca">Recorte<em>PL80E</em></h1>
+          <p class="lema">Etiquetas de Vinted recortadas e impresas directo en tu PL80E.</p>
+        </div>
+
+        <ul class="ventajas">
+          <li>
+            <span class="ventaja-icono"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>
+            <span>100 % local y sin conexión</span>
+          </li>
+          <li>
+            <span class="ventaja-icono"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>
+            <span>Impresión directa PL80E</span>
+          </li>
+          <li>
+            <span class="ventaja-icono"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>
+            <span>Etiquetas de 100 × 150 mm</span>
+          </li>
+          <li>
+            <span class="ventaja-icono"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>
+            <span>Sin permisos de administrador</span>
+          </li>
+        </ul>
+
+        <div class="lateral-pie">
+          <span class="chip chip-version" id="chip-version">v1.2.1</span>
+          <span class="chip">Windows x64</span>
+        </div>
+      </aside>
+
+      <main class="panel" id="panel">
+        <!-- 1. Bienvenida / opciones de instalación -->
+        <section class="vista" id="vista-instalar" data-vista aria-labelledby="titulo-instalar">
+          <p class="antetitulo" id="antetitulo-instalar">Instalador · v1.2.1</p>
+          <h2 class="titulo" id="titulo-instalar">Todo listo para instalar</h2>
+          <p class="descripcion" id="descripcion-instalar">RecortePL80E se instalará en tu usuario y quedará disponible desde el Menú Inicio y Accesos directos. No necesita permisos de administrador.</p>
+
+          <div class="aviso-actualizar" id="aviso-actualizar" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15.36-6.36L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.36 6.36L3 16"/><path d="M3 21v-5h5"/></svg>
+            <span id="texto-actualizar">Ya hay una versión instalada: se actualizará en la misma carpeta.</span>
+          </div>
+
+          <div class="bloque-ruta">
+            <div class="ruta-cabecera">
+              <span class="ruta-etiqueta">Carpeta de instalación</span>
+              <button class="enlace-boton" id="btn-cambiar" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>
+                Cambiar…
+              </button>
+            </div>
+            <code class="ruta-valor" id="ruta-destino">%LOCALAPPDATA%\RecortePL80E</code>
+          </div>
+
+          <div class="opciones">
+            <label class="check">
+              <input type="checkbox" id="chk-escritorio" checked>
+              <span class="check-caja" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></span>
+              <span class="check-texto">Crear un acceso directo en el escritorio</span>
+            </label>
+            <label class="check">
+              <input type="checkbox" id="chk-iniciar" checked>
+              <span class="check-caja" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></span>
+              <span class="check-texto">Abrir RecortePL80E al terminar la instalación</span>
+            </label>
+          </div>
+
+          <div class="zona-inferior">
+            <div class="acciones">
+              <button class="btn btn-primario btn-ancho" id="btn-instalar" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+                <span>Instalar RecortePL80E</span>
+              </button>
+            </div>
+            <p class="nota">Instalación por usuario · No modifica el sistema ni instala controladores.</p>
+          </div>
+        </section>
+
+        <!-- 2. Progreso (instalación o desinstalación) -->
+        <section class="vista" id="vista-progreso" data-vista aria-labelledby="titulo-progreso" hidden>
+          <p class="antetitulo" id="antetitulo-progreso">Instalando</p>
+          <h2 class="titulo" id="titulo-progreso">Instalando RecortePL80E</h2>
+          <p class="descripcion" id="progreso-mensaje" aria-live="polite">Preparando la instalación…</p>
+
+          <div class="progreso-cabecera">
+            <span class="progreso-etiqueta">Progreso</span>
+            <span class="progreso-porcentaje" id="progreso-porcentaje">0 %</span>
+          </div>
+          <div class="barra-progreso" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="barra-progreso">
+            <div class="barra-progreso-relleno" id="progreso-relleno"></div>
+          </div>
+
+          <ol class="pasos" id="lista-pasos">
+            <li class="paso" data-fin="20">
+              <span class="paso-marca" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>
+              </span>
+              <span class="paso-texto">Preparando la instalación</span>
+            </li>
+            <li class="paso" data-fin="60">
+              <span class="paso-marca" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>
+              </span>
+              <span class="paso-texto">Copiando RecortePL80E</span>
+            </li>
+            <li class="paso" data-fin="80">
+              <span class="paso-marca" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>
+              </span>
+              <span class="paso-texto">Creando accesos directos</span>
+            </li>
+            <li class="paso" data-fin="100">
+              <span class="paso-marca" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>
+              </span>
+              <span class="paso-texto">Registrando en Windows</span>
+            </li>
+          </ol>
+
+          <p class="nota nota-pie">No cierres esta ventana mientras se completa el proceso.</p>
+        </section>
+
+        <!-- 3. Final correcto -->
+        <section class="vista vista-final" id="vista-final" data-vista aria-labelledby="titulo-final" hidden>
+          <div class="exito-icono" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>
+          </div>
+          <p class="antetitulo" id="antetitulo-final">Instalación completada</p>
+          <h2 class="titulo" id="titulo-final">¡Todo listo!</h2>
+          <p class="descripcion" id="descripcion-final">RecortePL80E ya está instalado y listo para funcionar.</p>
+
+          <div class="resumen" id="resumen-final">
+            <div class="resumen-fila">
+              <span class="resumen-etiqueta">Ubicación</span>
+              <code class="resumen-valor" id="final-ruta"></code>
+            </div>
+            <div class="resumen-fila" id="final-accesos-fila">
+              <span class="resumen-etiqueta">Accesos directos</span>
+              <span class="resumen-valor" id="final-accesos">Menú Inicio y Escritorio</span>
+            </div>
+          </div>
+
+          <p class="nota aviso-final" id="final-aviso" hidden></p>
+
+          <div class="zona-inferior">
+            <div class="acciones">
+              <button class="btn btn-primario" id="btn-final-principal" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+                <span id="btn-final-principal-texto">Abrir RecortePL80E</span>
+              </button>
+              <button class="btn btn-secundario" id="btn-final-secundario" type="button">Cerrar</button>
+            </div>
+            <p class="nota" id="final-nota">Puedes abrir la aplicación cuando quieras desde el acceso directo.</p>
+          </div>
+        </section>
+
+        <!-- 4. Error -->
+        <section class="vista" id="vista-error" data-vista aria-labelledby="titulo-error" hidden>
+          <div class="error-icono" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+          </div>
+          <p class="antetitulo antetitulo-error">Algo ha fallado</p>
+          <h2 class="titulo" id="titulo-error">No se pudo completar el proceso</h2>
+          <p class="descripcion">Revisa el detalle y vuelve a intentarlo. Si el problema continúa, cierra esta ventana.</p>
+          <div class="caja-error" id="error-mensaje" role="alert"></div>
+
+          <div class="zona-inferior">
+            <div class="acciones">
+              <button class="btn btn-primario" id="btn-reintentar" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15.36-6.36L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.36 6.36L3 16"/><path d="M3 21v-5h5"/></svg>
+                <span id="btn-reintentar-texto">Reintentar</span>
+              </button>
+              <button class="btn btn-secundario" id="btn-error-cerrar" type="button">Cerrar</button>
+            </div>
+            <p class="nota">Tus archivos personales, PDFs y etiquetas no se tocan.</p>
+          </div>
+        </section>
+
+        <!-- 5. Confirmación de desinstalación -->
+        <section class="vista" id="vista-desinstalar" data-vista aria-labelledby="titulo-desinstalar" hidden>
+          <p class="antetitulo">Desinstalador · v1.2.1</p>
+          <h2 class="titulo" id="titulo-desinstalar">¿Desinstalar RecortePL80E?</h2>
+          <p class="descripcion">Se eliminarán la aplicación, los accesos directos y el registro de Windows. Los PDF, etiquetas y archivos que hayas creado con la app no se tocan.</p>
+
+          <div class="bloque-ruta bloque-ruta-peligro">
+            <div class="ruta-cabecera">
+              <span class="ruta-etiqueta">Aplicación instalada</span>
+            </div>
+            <code class="ruta-valor" id="ruta-desinstalar">%LOCALAPPDATA%\RecortePL80E</code>
+          </div>
+
+          <div class="aviso-advertencia">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>
+            <span>Si RecortePL80E está abierto, ciérralo antes de continuar.</span>
+          </div>
+
+          <div class="zona-inferior">
+            <div class="acciones">
+              <button class="btn btn-peligro" id="btn-desinstalar" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+                <span>Desinstalar RecortePL80E</span>
+              </button>
+              <button class="btn btn-secundario" id="btn-desinstalar-cancelar" type="button">Cancelar</button>
+            </div>
+            <p class="nota">El desinstalador se eliminará solo al cerrar esta ventana.</p>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

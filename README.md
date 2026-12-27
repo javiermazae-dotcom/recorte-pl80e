@@ -2,6 +2,8 @@
 
 Aplicación de escritorio para **Windows** (Tauri v2 + WebView2) que recorta automáticamente las etiquetas de envío de Vinted/InPost a partir de sus PDFs, las orienta para una impresora térmica **PL80E de 100 × 150 mm** y las **envía directamente a la cola de impresión de Windows**. También permite guardar el recorte en PDF o en ZIP con el diálogo nativo.
 
+Incluye un **instalador y desinstalador propios con interfaz personalizada** (tema oscuro turquesa, sin el asistente típico de Windows) que instala por usuario y no pide permisos de administrador.
+
 Todo el procesado ocurre en tu equipo: **no hay servidor, ni cuentas, ni subidas y no hace falta internet**. Las librerías de PDF (`pdf.js`, `pdf-lib` y `JSZip`) viajan dentro de la propia aplicación.
 
 ---
@@ -14,15 +16,19 @@ Descarga los archivos desde la página de **Releases**:
 
 | Archivo | Qué es |
 | --- | --- |
-| **`RecortePL80E_Setup.exe`** | Instalador NSIS recomendado. Instala en tu carpeta de usuario (sin permisos de administrador), crea el acceso directo en el Menú Inicio (carpeta **RecortePL80E**) y registra el desinstalador en *Aplicaciones instaladas* de Windows. |
+| **`RecortePL80E_Setup.exe`** | Instalador y desinstalador propios (Tauri v2) con interfaz personalizada. Instala por usuario sin permisos de administrador, permite elegir la carpeta (por defecto `%LOCALAPPDATA%\RecortePL80E`), crea el acceso directo en el Menú Inicio (carpeta **RecortePL80E**), ofrece un acceso directo opcional en el Escritorio y registra RecortePL80E en *Aplicaciones instaladas* de Windows. |
 | **`RecortePL80E_Portable.exe`** | Ejecutable portable: no instala nada, se abre con doble clic. Necesita el runtime **WebView2** (incluido en Windows 11 y en Windows 10 actualizado). |
 
-1. Ejecuta `RecortePL80E_Setup.exe` y sigue el asistente.
-2. Abre **RecortePL80E** desde el Menú Inicio.
-3. Para actualizar, instala el `RecortePL80E_Setup.exe` de la versión nueva encima de la anterior.
-4. Para desinstalar, usa *Configuración → Aplicaciones → Aplicaciones instaladas → RecortePL80E → Desinstalar*.
+1. Ejecuta `RecortePL80E_Setup.exe`: se abre el instalador con su propia ventana y estilo. Puedes cambiar la carpeta con **Cambiar…**, marcar o desmarcar el acceso directo al Escritorio y decidir si quieres abrir la app al terminar; pulsa **Instalar RecortePL80E**.
+2. Cuando termine, abre **RecortePL80E** desde el Menú Inicio, el Escritorio o el propio botón **Abrir RecortePL80E** del instalador.
+3. Para actualizar, ejecuta el `RecortePL80E_Setup.exe` de la versión nueva. Si detecta una instalación anterior, la pantalla cambia a **Actualizar RecortePL80E** y reemplaza la app en la misma carpeta sin tocar tus PDFs ni etiquetas. Cierra RecortePL80E antes de instalar o actualizar.
+4. Para desinstalar, usa *Configuración → Aplicaciones → Aplicaciones instaladas → RecortePL80E → Desinstalar* (o ejecuta `uninstall.exe --uninstall` dentro de la carpeta de instalación). Se abre el desinstalador con la misma interfaz personalizada: elimina la aplicación, los accesos directos y el registro de Windows, y se borra a sí mismo al cerrar la ventana. Para desinstalar sin interfaz existe `uninstall.exe --uninstall --silent`.
 
-> Si tenías instalada la versión anterior tipo PWA en `%LOCALAPPDATA%\RecortePL80E` con sus accesos directos antiguos, puedes borrar esa carpeta y esos accesos directos a mano: esta versión ya no usa servidor local, service worker ni navegador externo.
+> Si tenías instalada la versión anterior tipo PWA en `%LOCALAPPDATA%\RecortePL80E` con sus accesos directos antiguos, puedes borrar esa carpeta y esos accesos directos a mano antes de instalar esta versión: ya no usa servidor local, service worker ni navegador externo. El instalador nuevo usa esas mismas rutas de instalación y de Menú Inicio, así que también puede sustituir a una instalación NSIS anterior de RecortePL80E.
+
+### Requisito: runtime WebView2
+
+Tanto la aplicación como su instalador personalizado usan el runtime **WebView2** de Microsoft (el instalador es a su vez una app Tauri v2). Windows 11 y Windows 10 actualizado ya lo incluyen de serie. Si faltara, descárgalo e instálalo una sola vez desde la página oficial de Microsoft: <https://developer.microsoft.com/microsoft-edge/webview2/>. El instalador es autónomo y **no se conecta a internet** ni descarga componentes por su cuenta.
 
 ### Si Windows muestra «Windows protegió su PC» (SmartScreen)
 
@@ -30,9 +36,9 @@ Los ejecutables no están firmados con un certificado de código de pago, así q
 
 ### Funcionamiento sin conexión
 
-- La app funciona **100 % sin internet desde el primer arranque**: `pdf.js` (incluidos `cmaps` y `standard_fonts`), `pdf-lib` y `JSZip` se empaquetan en el ejecutable por `scripts/prepare-vendor.mjs` (no se descargan de ninguna CDN).
+- La app funciona **100 % sin internet desde el primer arranque**: `pdf.js` (incluidos `cmaps` y `standard_fonts`), `pdf-lib` y `JSZip` se empaquetan por `scripts/prepare-vendor.mjs` y viajan dentro del ejecutable (no se descargan de ninguna CDN).
 - No hay peticiones a servidores externos, ni analítica, ni cookies, ni comprobaciones de actualización.
-- La única descarga posible es la del runtime **WebView2** por parte del instalador si el sistema no lo trae ya; es un componente de Windows y se instala una sola vez.
+- El instalador y el desinstalador son un único `.exe` autónomo que lleva la aplicación incrustada y tampoco hace peticiones de red. Las versiones nuevas se descargan manualmente desde la página de Releases.
 
 ---
 
@@ -107,8 +113,7 @@ La compilación oficial y el flujo de Releases son solo para **Windows** (la imp
 - **Node.js** 20.19+ o 22+ (el flujo de CI usa Node 22) y npm.
 - **Rust estable** instalado con [rustup](https://rustup.rs).
 - **Visual Studio Build Tools** con la carga de trabajo *Desarrollo para el escritorio con C++* y el **Windows SDK** (enlazador de MSVC).
-- Runtime **WebView2** (ya viene con Windows 11 y Windows 10 actualizado; si falta, el instalador NSIS lo descarga).
-- Para generar el instalador, Tauri descarga automáticamente NSIS si no está presente.
+- Runtime **WebView2** (ya viene con Windows 11 y Windows 10 actualizado). No hace falta NSIS ni ningún otro empaquetador: el instalador es otro proyecto Tauri v2 dentro de `installer/`.
 
 ### Puesta en marcha
 
@@ -124,28 +129,31 @@ npm run desktop:dev    # app de escritorio Tauri en modo desarrollo
 ### Compilar la app y el instalador
 
 ```powershell
-npm run build                                 # frontend a dist/ (Vite)
-npm run desktop:build -- --bundles nsis       # ejecutable release + instalador NSIS
+npm run build                                 # solo frontend a dist/ (Vite)
+npm run desktop:build -- --no-bundle          # frontend + app release (portable)
+npm run desktop:installer                     # instalador/desinstalador personalizado
 ```
 
 Resultados:
 
 - Ejecutable portable: `src-tauri/target/release/RecortePL80E.exe`
-- Instalador NSIS: `src-tauri/target/release/bundle/nsis/RecortePL80E_<versión>_x64-setup.exe`
+- Instalador propio: `src-tauri/target/release/recorte-setup.exe` (cópialo o renómbralo como `RecortePL80E_Setup.exe` para distribuirlo)
+
+`npm run desktop:installer` ejecuta Cargo sobre `installer/Cargo.toml` y compila en el mismo `src-tauri/target/`; el instalador incrusta el `RecortePL80E.exe` recién compilado mediante `include_bytes!`, así que **hay que compilar primero la app** (`desktop:build -- --no-bundle`) y después el instalador. La versión que muestra y registra el instalador se lee de `src-tauri/tauri.conf.json`.
 
 ### Publicar una Release
 
 El flujo `.github/workflows/release.yml` se dispara al subir un tag `v*` (y también a mano con *workflow_dispatch*, que solo sube los archivos como artefacto de la ejecución):
 
-1. Actualiza la versión en `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `APP_VERSION` en `app.js` y el pie de `index.html`.
+1. Actualiza la versión en `package.json`, `package-lock.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` (y su `Cargo.lock`), `installer/tauri.conf.json`, `installer/Cargo.toml` (y su `Cargo.lock`), `APP_VERSION` en `app.js`, el pie de `index.html`, y los textos de versión de `installer/ui/index.html` e `installer/ui/instalador.js`.
 2. Confirma los cambios y sube el tag:
 
    ```powershell
-   git tag v1.2.0
+   git tag v1.2.1
    git push origin main --tags
    ```
 
-3. GitHub Actions (Windows) ejecuta `npm ci`, `npm run desktop:build -- --bundles nsis`, copia el instalador NSIS como **`RecortePL80E_Setup.exe`** y el ejecutable como **`RecortePL80E_Portable.exe`**, y crea la Release `RecortePL80E <tag>` con ambos archivos adjuntos.
+3. GitHub Actions (Windows) ejecuta `npm ci`, `npm run desktop:build -- --no-bundle` y `npm run desktop:installer`, copia `recorte-setup.exe` como **`RecortePL80E_Setup.exe`** y el ejecutable portable como **`RecortePL80E_Portable.exe`**, y crea la Release `RecortePL80E <tag>` con ambos archivos adjuntos.
 
 ### Estructura del proyecto
 
@@ -157,8 +165,9 @@ El flujo `.github/workflows/release.yml` se dispara al subir un tag `v*` (y tamb
 | `src/tauri-bridge.js` | Puente ES module con las API de Tauri v2 (`invoke`, diálogos, fs, arrastrar y soltar) expuesto en `window.__RECORTE_TAURI__`. |
 | `scripts/prepare-vendor.mjs` | Copia las librerías de PDF desde `node_modules` a `public/vendor/` antes de desarrollar/compilar. |
 | `vite.config.mjs` | Configuración de Vite (puerto 1420, `dist/`, inyección de `app.js` como script clásico). |
-| `src-tauri/` | Proyecto Rust/Tauri: `Cargo.toml`, `tauri.conf.json`, `capabilities/default.json`, `icons/` y `src/` (`main.rs`, `lib.rs`, `printing.rs`). |
-| `.github/workflows/release.yml` | Compilación en Windows y publicación de la Release con `RecortePL80E_Setup.exe` y `RecortePL80E_Portable.exe`. |
+| `src-tauri/` | Proyecto Rust/Tauri de la app: `Cargo.toml`, `tauri.conf.json`, `capabilities/default.json`, `icons/` y `src/` (`main.rs`, `lib.rs`, `printing.rs`). |
+| `installer/` | Proyecto Rust/Tauri v2 del instalador y desinstalador personalizados: `Cargo.toml`, `tauri.conf.json`, `capabilities/`, `icons/`, `ui/` (interfaz HTML/CSS/JS propia) y `src/` (`main.rs` con los comandos y `instalacion.rs` con copia de archivos, accesos directos `.lnk`, registro de Windows y limpieza final). |
+| `.github/workflows/release.yml` | Compilación en Windows (app portable + instalador propio) y publicación de la Release con `RecortePL80E_Setup.exe` y `RecortePL80E_Portable.exe`. |
 | `icons/` | Iconos de la app e icono `.ico` de Windows. |
 | `public/vendor/` | Generado por `prepare:vendor` (no se versiona). |
 
@@ -171,13 +180,15 @@ El flujo `.github/workflows/release.yml` se dispara al subir un tag `v*` (y tamb
 | Síntoma | Causa probable / solución |
 | --- | --- |
 | Windows muestra «Windows protegió su PC» | SmartScreen avisa porque el ejecutable no está firmado. Pulsa **Más información** → **Ejecutar de todas formas**. |
+| El instalador o la app no llegan a abrirse en un Windows antiguo | Ambos necesitan **WebView2**; Windows 11 y Windows 10 actualizado ya lo traen. Si falta, instala el runtime WebView2 desde la página oficial de Microsoft y vuelve a intentarlo. Windows 7/8 no están soportados. |
+| El instalador avisa de que RecortePL80E está abierto | Cierra la aplicación (revisa la bandeja del sistema o el Administrador de tareas si hace falta) y pulsa **Reintentar**. |
+| La desinstalación deja la carpeta vacía unos instantes | El desinstalador se borra a sí mismo y elimina la carpeta en cuanto se cierra la ventana; espera unos segundos. Si dentro de esa carpeta hay archivos ajenos a la app, se conservan a propósito. |
 | No aparece ninguna impresora en el desplegable | Instala el controlador de Windows de la PL80E, comprueba que la cola de impresión está activa (`services.msc` → *Cola de impresión*) y pulsa el botón de actualizar. |
 | «No se pudo abrir la impresora …» | El nombre de la cola cambió o no tienes permisos sobre ella. Actualiza la lista, elige la PL80E correcta y evita seleccionar impresoras compartidas caídas. |
 | El modo PDF imprime en A4 o con márgenes | Configura la impresora en *Preferencias de impresión* de Windows: papel **100 × 150 mm**, **márgenes: ninguno**. O usa el modo **Directo TSPL**, que fija el tamaño en el propio trabajo. |
 | El modo Directo TSPL imprime borroso, cortado o en blanco | Verifica que la PL80E acepta TSPL y que el papel es de 100 × 150 mm con hueco de 2 mm. Prueba a cargar el rollo de nuevo o usa el modo PDF. |
 | «No se han podido cargar las librerías de PDF locales» | La carpeta `vendor/` no se generó o el ejecutable está dañado. Reinstala la app o ejecuta `npm run build`. |
 | El marco no se detecta en una etiqueta | La página no es A4 o el marco no tiene las medidas esperadas. Usa el modo **Manual** y comprueba que el PDF sea el original de Vinted. |
-| La app no arranca en un Windows antiguo | Necesita **WebView2**; en Windows 10 actualizado suele estar presente. El instalador NSIS intenta descargarlo si falta. Windows 7/8 no están soportados. |
 | La descarga no muestra diálogo | Estás en la vista de desarrollo en navegador (`npm run dev`). Los diálogos nativos solo funcionan en la app de escritorio (`npm run desktop:dev` o el instalador). |
 
 ---
@@ -189,7 +200,7 @@ El flujo `.github/workflows/release.yml` se dispara al subir un tag `v*` (y tamb
 - «Sin Reference» asume la divisoria interior en `x = 172,22 pt`; con otra maqueta usa el modo manual.
 - La impresión directa TSPL está calibrada para 203 ppp y 1 bit (800 × 1200 px, `BITMAP` de 100 bytes por fila); otros modelos o firmwares pueden requerir ajustes. La impresión directa solo está disponible en Windows.
 - El modo PDF depende de que Windows tenga un controlador/manejador de PDF asociado para el verbo `printto`; el tamaño de papel lo decide el controlador.
-- La build oficial solo se publica para Windows x64 mediante NSIS; no hay firma de código ni actualizador automático.
+- La build oficial solo se publica para Windows x64 mediante el instalador propio (Tauri v2); no hay firma de código ni actualizador automático. El instalador no descarga WebView2 por su cuenta: si falta en el sistema hay que instalarlo una vez desde Microsoft.
 
 ---
 

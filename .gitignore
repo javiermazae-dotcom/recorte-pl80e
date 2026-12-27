@@ -3,6 +3,8 @@ dist/
 public/vendor/
 src-tauri/target/
 src-tauri/gen/schemas/
+installer/target/
+installer/gen/
 *.log
 .DS_Store
 Thumbs.db

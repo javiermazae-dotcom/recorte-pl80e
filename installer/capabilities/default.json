@@ -1,0 +1,10 @@
+{
+  "identifier": "default",
+  "description": "Permisos del instalador/desinstalador personalizado de RecortePL80E: eventos básicos para el progreso y selector nativo de carpeta.",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-start-dragging",
+    "dialog:default"
+  ]
+}

@@ -2,7 +2,7 @@
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "RecortePL80E",
   "mainBinaryName": "RecortePL80E",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "identifier": "com.javiermaza.recortepl80e",
   "build": {
     "beforeDevCommand": "npm run dev",
